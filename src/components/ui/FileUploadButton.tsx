@@ -1,37 +1,48 @@
-import { ChangeEvent } from 'react';
-import { styled } from '@mui/material/styles';
-import Button from '@mui/material/Button';
+import { ChangeEvent, InputHTMLAttributes, useRef, useState } from 'react';
+import { Button, Menu, MenuItem } from '@mui/material';
 import { ImportIcon } from './icons/ImportIcon';
 
-const VisuallyHiddenInput = styled('input')({
-  clip: 'rect(0 0 0 0)',
-  clipPath: 'inset(50%)',
-  height: 1,
-  overflow: 'hidden',
-  position: 'absolute',
-  bottom: 0,
-  left: 0,
-  whiteSpace: 'nowrap',
-  width: 1,
-});
-
 type Props = {
-  onChange?: (files: File[]) => void;
+  accept: string;
+  onChange: (files: File[]) => void;
 };
 
-export default function FileUploadButton({ onChange }: Props) {
-  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const { files } = e.target;
+// React passes this attribute on, but its types do not know it.
+const folderAttributes = { webkitdirectory: '' } as InputHTMLAttributes<HTMLInputElement>;
 
-    if (files?.length) {
-      onChange?.(Array.from(files));
-    }
+/** A button to pick files or a whole folder. Browsers need a separate input for each. */
+export default function FileUploadButton({ accept, onChange }: Props) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
+
+  const handleChange = ({ target }: ChangeEvent<HTMLInputElement>) => {
+    if (target.files?.length) onChange(Array.from(target.files));
+    // Lets the same file be picked again.
+    target.value = '';
+  };
+
+  const handleOnPick = (input: HTMLInputElement | null) => {
+    setAnchor(null);
+    input?.click();
   };
 
   return (
-    <Button component="label" role={undefined} color="secondary" tabIndex={-1} startIcon={<ImportIcon />}>
-      Import
-      <VisuallyHiddenInput type="file" onChange={handleChange} multiple accept=".txt, .md" />
-    </Button>
+    <>
+      <Button
+        color="secondary"
+        startIcon={<ImportIcon />}
+        aria-haspopup="menu"
+        onClick={(event) => setAnchor(event.currentTarget)}
+      >
+        Import
+      </Button>
+      <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
+        <MenuItem onClick={() => handleOnPick(fileInput.current)}>Files or a zip…</MenuItem>
+        <MenuItem onClick={() => handleOnPick(folderInput.current)}>Folder…</MenuItem>
+      </Menu>
+      <input ref={fileInput} type="file" hidden multiple accept={accept} onChange={handleChange} />
+      <input ref={folderInput} type="file" hidden {...folderAttributes} onChange={handleChange} />
+    </>
   );
 }

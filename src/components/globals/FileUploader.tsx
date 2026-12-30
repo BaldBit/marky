@@ -1,139 +1,185 @@
-import { useEffect, useState } from 'react';
-import TurndownService from 'turndown';
-import uuid from 'short-uuid';
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Grid, Stack } from '@mui/material';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Backdrop,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  IconButton,
+  List,
+  ListItem,
+  ListItemText,
+  Typography,
+} from '@mui/material';
+import CloseIcon from '@mui/icons-material/Close';
 
-import { useStore } from '@store/index';
-import { MDFile } from '@type/files.types';
-import { ReaderOutput, readFiles } from '@utils/readFiles';
-import { getFileNameAndExtension } from '@utils/index';
-import customRules from '@utils/turndownCustomRules';
+import { useStore } from '@store';
+import { navigate, pageUrl } from '@hooks/useRoute';
+import { count, getTitle } from '@utils/index';
+import {
+  fromDrop,
+  fromFiles,
+  IMPORT_EXTENSIONS,
+  ImportedPage,
+  ImportFile,
+  importFiles,
+  ImportResult,
+} from '@utils/importFiles';
+import { findImageIds } from '@utils/links';
 import FileUploadButton from '@ui/FileUploadButton';
-import FileList from '@ui/FileList/index';
 
-const turndownService = new TurndownService();
-turndownService.remove('script');
-turndownService.use(customRules);
+const MAX_NAMES = 5;
+const NOTHING: ImportResult = { pages: [], images: [], skipped: [] };
 
-const parseFileObject = (file: File) => {
-  const fileNameAndExt = getFileNameAndExtension(file.name);
+const hasFiles = (event: DragEvent) => !!event.dataTransfer?.types.includes('Files');
+const hasOnlyImages = (event: DragEvent) =>
+  Array.from(event.dataTransfer?.items ?? []).every((item) => item.type.startsWith('image/'));
+const isOverEditor = (event: DragEvent) => event.target instanceof Element && !!event.target.closest('.mdxeditor');
 
-  return {
-    id: uuid.generate(),
-    name: fileNameAndExt.name,
-    fileExtension: fileNameAndExt.extension,
-    modified: false,
-    isViewing: false,
-    content: '',
-  };
-};
+/** Lists the pages with each one's subpages after it. */
+const flatten = (pages: ImportedPage[], parentId?: string, depth = 0): { page: ImportedPage; depth: number }[] =>
+  pages
+    .filter((page) => page.parentId === parentId)
+    .flatMap((page) => [{ page, depth }, ...flatten(pages, page.id, depth + 1)]);
 
-type ProcessingFile = MDFile & { progress?: number };
+type Props = { spaceId: string };
 
 /**
- * Component for uploading and handling files.
+ * Imports files and folders picked with the button or dropped anywhere on the page.
  */
-export const FileUploader = () => {
-  const { dispatch } = useStore();
-  const [files, setFiles] = useState<ProcessingFile[]>([]);
-  const [processedFiles, setProcessedFiles] = useState<ReaderOutput | ReaderOutput[]>([]);
+export default function FileUploader({ spaceId }: Props) {
+  const { workspace } = useStore();
+  const [{ pages, images }, setImported] = useState(NOTHING);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isReading, setIsReading] = useState(false);
+
+  const openFiles = useCallback(
+    async (input: ImportFile[] | Promise<ImportFile[]>) => {
+      setIsReading(true);
+      try {
+        const result = await importFiles(await input);
+        setImported((previous) => ({
+          pages: [...previous.pages, ...result.pages],
+          images: [...previous.images, ...result.images],
+          skipped: [],
+        }));
+
+        const names = result.skipped.slice(0, MAX_NAMES).join(', ');
+        const more = result.skipped.length - MAX_NAMES;
+        if (result.skipped.length) {
+          workspace.notify('warning', `Left out ${names}${more > 0 ? ` and ${count(more, 'other file')}` : ''}.`);
+        } else if (!result.pages.length) {
+          workspace.notify('warning', `No pages found. Supported types: ${IMPORT_EXTENSIONS.join(', ')}.`);
+        }
+      } catch (error) {
+        console.error(error);
+        workspace.notify('error', `Nothing was imported. ${error instanceof Error ? error.message : ''}`);
+      }
+      setIsReading(false);
+    },
+    [workspace]
+  );
 
   useEffect(() => {
-    if (Array.isArray(processedFiles) && processedFiles.length) {
-      for (const file of processedFiles) {
-        if (Array.isArray(file)) {
-          const content: string = file[0];
-          const fileIndex: number = files.findIndex((f) => f.name === getFileNameAndExtension(file[1].name).name);
-          const processingFile: ProcessingFile = files[fileIndex];
+    // Listening in the capture phase takes file drops before the editor does. Other drags, such as text, pass through,
+    // and so do images, which the editor adds to the page.
+    const handleDragOver = (event: DragEvent) => {
+      if (!hasFiles(event) || (hasOnlyImages(event) && isOverEditor(event))) return;
+      event.preventDefault();
+      event.stopPropagation();
+      // The backdrop would cover the editor.
+      setIsDragging(!hasOnlyImages(event));
+    };
+    const handleDragLeave = (event: DragEvent) => {
+      // There is no related target when the pointer leaves the window.
+      if (!event.relatedTarget) setIsDragging(false);
+    };
+    const handleDrop = (event: DragEvent) => {
+      if (!event.dataTransfer || !hasFiles(event) || (hasOnlyImages(event) && isOverEditor(event))) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setIsDragging(false);
+      if (hasOnlyImages(event)) workspace.notify('info', 'Drop images on the text of a page to add them.');
+      else openFiles(fromDrop(event.dataTransfer));
+    };
 
-          if (processingFile?.progress) {
-            delete processingFile.progress;
-          }
+    window.addEventListener('dragover', handleDragOver, true);
+    window.addEventListener('dragleave', handleDragLeave, true);
+    window.addEventListener('drop', handleDrop, true);
+    return () => {
+      window.removeEventListener('dragover', handleDragOver, true);
+      window.removeEventListener('dragleave', handleDragLeave, true);
+      window.removeEventListener('drop', handleDrop, true);
+    };
+  }, [openFiles, workspace]);
 
-          setFiles((prevFiles) => [
-            ...prevFiles.slice(0, fileIndex),
-            { ...processingFile, content },
-            ...prevFiles.slice(fileIndex + 1),
-          ]);
-        }
-      }
+  const list = flatten(pages);
+  const handleOnClose = () => setImported(NOTHING);
 
-      setProcessedFiles([]);
-    }
-  }, [files, processedFiles]);
-
-  const onProgress = (progress: number, file: File) => {
-    setFiles((prevFiles) => {
-      const fileIndex = prevFiles.findIndex((f) => f.name === file.name);
-
-      if (fileIndex === -1) {
-        return [...prevFiles, { ...parseFileObject(file), progress }];
-      }
-
-      return [
-        ...prevFiles.slice(0, fileIndex),
-        { ...parseFileObject(file), progress },
-        ...prevFiles.slice(fileIndex + 1),
-      ];
-    });
+  const handleOnRemove = (page: ImportedPage) => {
+    const removed = new Set([page, ...flatten(pages, page.id).map((item) => item.page)]);
+    setImported({ pages: pages.filter((item) => !removed.has(item)), images, skipped: [] });
   };
 
-  const openFiles = async (rawFiles: File[]) => {
-    const processedFiles = await readFiles(rawFiles, onProgress);
+  const handleOnUpload = async () => {
+    const used = new Set(pages.flatMap((page) => findImageIds(page.content)));
+    const created = await workspace.createPages(
+      { spaceId, parentId: null },
+      pages,
+      images.filter((image) => used.has(image.id))
+    );
+    // Keeps the list when it could not be stored.
+    if (!created.length) return;
 
-    if (processedFiles) {
-      setProcessedFiles(processedFiles);
-    }
-  };
-
-  const handleOnUpload = () => {
-    files.forEach((file) => {
-      dispatch.addFile({
-        ...file,
-        originalContent: file.content,
-        modified: true,
-        content: file.fileExtension === 'md' ? file.content : turndownService.turndown(file.content),
-      });
-    });
-
-    setFiles([]);
-  };
-
-  const handleOnCancel = () => {
-    setFiles([]);
-  };
-
-  const handleOnChange = (rawFiles: File[]) => {
-    openFiles(rawFiles);
-  };
-
-  const handleOnDelete = (fileName: string | undefined) => {
-    setFiles((prevFiles) => prevFiles.filter((file) => file.name !== fileName));
+    navigate(pageUrl(list[0].page.id));
+    workspace.notify('success', `${count(created.length, 'page')} imported`);
+    handleOnClose();
   };
 
   return (
-    <Stack direction="row" spacing={1}>
-      <FileUploadButton onChange={handleOnChange} />
-      <Dialog open={!!files.length}>
-        <DialogTitle>Upload File</DialogTitle>
+    <>
+      <FileUploadButton
+        onChange={(files) => openFiles(fromFiles(files))}
+        accept={IMPORT_EXTENSIONS.map((extension) => `.${extension}`).join(',')}
+      />
+      <Backdrop open={isDragging || isReading} sx={{ zIndex: (theme) => theme.zIndex.modal + 1 }}>
+        <Typography variant="h4" color="common.white">
+          {isReading ? 'Reading files…' : 'Drop files or folders to import'}
+        </Typography>
+      </Backdrop>
+      <Dialog open={!!pages.length} maxWidth="xs" fullWidth onClose={handleOnClose}>
+        <DialogTitle>Import {count(pages.length, 'page')}</DialogTitle>
         <DialogContent dividers>
-          <Grid container rowGap={2}>
-            <Grid item xs="auto" sx={{ width: { xs: 400 } }}>
-              <FileList files={files} isShowDelete onDelete={handleOnDelete} />
-            </Grid>
-            <Grid item xs height="100%" minWidth={0}></Grid>
-          </Grid>
+          <List disablePadding>
+            {list.map(({ page, depth }) => (
+              <ListItem
+                key={page.id}
+                sx={{ pl: 2 + Math.min(depth, 6) * 2 }}
+                secondaryAction={
+                  <IconButton
+                    aria-label={`Leave out ${getTitle(page)}`}
+                    title={
+                      pages.some((item) => item.parentId === page.id) ? 'Leave out with its subpages' : 'Leave out'
+                    }
+                    onClick={() => handleOnRemove(page)}
+                  >
+                    <CloseIcon />
+                  </IconButton>
+                }
+              >
+                <ListItemText primary={getTitle(page)} primaryTypographyProps={{ noWrap: true }} />
+              </ListItem>
+            ))}
+          </List>
         </DialogContent>
         <DialogActions>
-          <Button variant="outlined" color="secondary" onClick={handleOnCancel}>
+          <Button variant="outlined" color="secondary" onClick={handleOnClose}>
             Cancel
           </Button>
-          <Button onClick={handleOnUpload}>Upload</Button>
+          <Button onClick={handleOnUpload}>Import</Button>
         </DialogActions>
       </Dialog>
-    </Stack>
+    </>
   );
-};
-
-export default FileUploader;
-//
+}

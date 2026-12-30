@@ -1,16 +1,250 @@
-import { createContext, ReactNode, useContext, useReducer } from 'react';
-import { State } from '../types/store.types';
-import reducer, { initialState } from './reducer';
-import { actionsFactory } from './actions';
+import { createContext, ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
-const StoreContext = createContext<(State & { dispatch: ReturnType<typeof actionsFactory> }) | null>(null);
+import { MAX_SAVE_DELAY, SAVE_DELAY, SAVE_RETRY_DELAY, UNUSED_IMAGE_AGE } from '@constants/index';
+import * as db from '@db/index';
+import { navigate, pageUrl } from '@hooks/useRoute';
+import { BackupData, Change, NewPage, PageDetails, PageLocation, StoredImage } from '@type/workspace.types';
+import { readLegacyFiles } from '@utils/legacyFiles';
+
+import reducer, { Action, initialState, isModified, Notice, State } from './reducer';
+
+type TabMessage = { change: Change } | { reload: true };
+
+/**
+ * Holds the state of this tab. Structural changes are stored first and then shown. Edits to a title or content
+ * are shown first, and stored when typing pauses. Other tabs are told about everything that was stored.
+ */
+class Workspace {
+  private state = initialState;
+  private saving: Promise<void> | null = null;
+  private channel: BroadcastChannel | null = null;
+  private hasRequestedPersistence = false;
+
+  constructor(private onChange: (state: State) => void) {}
+
+  private dispatch(action: Action) {
+    this.state = reducer(this.state, action);
+    this.onChange(this.state);
+  }
+
+  private broadcast(message: TabMessage) {
+    this.channel?.postMessage(message);
+  }
+
+  /** Asks the browser not to clear the pages when it runs low on space. Some browsers ask the user, so do it once. */
+  private requestPersistence() {
+    if (this.hasRequestedPersistence) return;
+    this.hasRequestedPersistence = true;
+    navigator.storage?.persist?.().catch(console.error);
+  }
+
+  /** Shows a stored change here and in the other tabs. */
+  private publish(change: Change) {
+    this.dispatch({ type: 'APPLIED', change });
+    this.broadcast({ change });
+  }
+
+  /** Runs a database operation and tells the user if it fails. Resolves to whether it worked. */
+  private async run(operation: () => Promise<Change>): Promise<Change | null> {
+    try {
+      const change = await operation();
+      this.publish(change);
+      this.requestPersistence();
+      return change;
+    } catch (error) {
+      console.error(error);
+      this.notify('error', `Nothing was changed. ${error instanceof Error ? error.message : ''}`.trim());
+      return null;
+    }
+  }
+
+  private load = async () => {
+    try {
+      this.dispatch({ type: 'LOADED', data: await db.loadWorkspace() });
+    } catch (error) {
+      console.error(error);
+      if (this.state.status === 'loading') this.dispatch({ type: 'LOAD_FAILED' });
+    }
+  };
+
+  /** Starts loading and listening to other tabs. Returns a function that stops listening. */
+  start() {
+    const channel = new BroadcastChannel('marky');
+    channel.onmessage = ({ data }: MessageEvent<TabMessage>) => {
+      if ('reload' in data) this.load();
+      else this.dispatch({ type: 'APPLIED', change: data.change });
+    };
+    this.channel = channel;
+
+    const handleVisibility = () => {
+      // Browsers freeze hidden tabs, so messages may have been missed by the time a tab is shown again.
+      if (document.visibilityState === 'visible') this.load();
+      else this.save();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    db.initWorkspace(readLegacyFiles()).then(
+      async () => {
+        await this.load();
+        await db.removeUnusedImages(Date.now() - UNUSED_IMAGE_AGE).catch(console.error);
+      },
+      (error) => {
+        console.error(error);
+        this.dispatch({ type: 'LOAD_FAILED' });
+      }
+    );
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      channel.close();
+      this.channel = null;
+    };
+  }
+
+  notify = (severity: Notice['severity'], message: string) =>
+    this.dispatch({ type: 'NOTICE', notice: { severity, message } });
+
+  clearNotice = () => this.dispatch({ type: 'NOTICE', notice: null });
+
+  editPage = (id: string, changes: { title?: string; content?: string }) =>
+    this.dispatch({ type: 'EDITED', id, changes });
+
+  /** Stores every unsaved title and content. Resolves to whether all of it is stored. */
+  save = async () => {
+    // Saves run one after another, because each needs the revision that the one before it stored.
+    while (this.saving) await this.saving;
+    this.saving = this.saveModified();
+    await this.saving;
+    this.saving = null;
+
+    return !this.state.pages.some(isModified);
+  };
+
+  private async saveModified() {
+    try {
+      for (const sent of this.state.pages.filter(isModified)) {
+        const { saved: _saved, loads: _loads, ...page } = sent;
+        const { change, copy } = await db.savePage(page);
+
+        if (copy) {
+          this.dispatch({ type: 'CONFLICTED', sent, copy, change });
+          if (window.location.hash === pageUrl(sent.id)) navigate(pageUrl(copy.id));
+          this.notify('warning', `This page was changed in another tab. Your version was kept as “${copy.title}”.`);
+        } else {
+          this.dispatch({ type: 'SAVED', sent, stored: change.pages![0] });
+        }
+        this.broadcast({ change });
+      }
+      if (this.state.isSaveFailing) this.dispatch({ type: 'SAVE_FAILING', isFailing: false });
+    } catch (error) {
+      console.error(error);
+      if (this.state.isSaveFailing) return;
+      this.dispatch({ type: 'SAVE_FAILING', isFailing: true });
+      this.notify(
+        'error',
+        'Could not save: the browser storage is full or blocked. Copy or export your page to keep it.'
+      );
+    }
+  }
+
+  createPages = async (location: PageLocation, pages: NewPage[], images?: StoredImage[]) =>
+    (await this.run(() => db.createPages(location, pages, images)))?.pages ?? [];
+
+  updateDetails = (id: string, details: PageDetails) => this.run(() => db.updateDetails(id, details));
+
+  /** What is typed is stored first, so that it becomes a version too. */
+  restoreVersion = async (id: string, createdAt: number) =>
+    (await this.save()) ? this.run(() => db.restoreVersion(id, createdAt)) : null;
+
+  movePage = (id: string, target: PageLocation, beforeId: string | null) =>
+    this.run(() => db.movePage(id, target, beforeId));
+
+  trashPage = (id: string) => this.run(() => db.trashPage(id));
+
+  restorePage = (id: string) => this.run(() => db.restorePage(id));
+
+  createSpace = async (name: string) => (await this.run(() => db.createSpace(name)))?.spaces?.[0];
+
+  renameSpace = (id: string, name: string) => this.run(() => db.updateSpace(id, { name }));
+
+  trashSpace = (id: string) => this.run(() => db.updateSpace(id, { deletedAt: Date.now() }));
+
+  restoreSpace = (id: string) => this.run(() => db.updateSpace(id, { deletedAt: undefined }));
+
+  purge = (ids: string[]) => this.run(() => db.purge(ids));
+
+  restoreBackup = async (data: BackupData, replace: boolean) => {
+    // What is unsaved now belongs to the data that is replaced, and must not come back afterwards.
+    if (replace && !(await this.save())) throw new Error('There are unsaved changes that could not be saved');
+    await db.writeBackupData(data, replace);
+    await this.load();
+    this.broadcast({ reload: true });
+  };
+}
+
+const StoreContext = createContext<(State & { workspace: Workspace }) | null>(null);
+
+/** Saves when typing pauses, and asks for confirmation before the page closes with unsaved changes. */
+const useAutoSave = ({ pages, isSaveFailing }: State, workspace: Workspace) => {
+  const hasChanges = pages.some(isModified);
+  const unsavedSince = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!hasChanges) {
+      unsavedSince.current = null;
+      return;
+    }
+
+    unsavedSince.current ??= Date.now();
+    const timeLeft = unsavedSince.current + MAX_SAVE_DELAY - Date.now();
+    const save = () => {
+      unsavedSince.current = null;
+      workspace.save();
+    };
+
+    if (isSaveFailing) {
+      const interval = setInterval(save, SAVE_RETRY_DELAY);
+      return () => clearInterval(interval);
+    }
+    const timeout = setTimeout(save, Math.max(0, Math.min(SAVE_DELAY, timeLeft)));
+    return () => clearTimeout(timeout);
+  }, [pages, hasChanges, isSaveFailing, workspace]);
+
+  useEffect(() => {
+    if (!hasChanges) return;
+
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      workspace.save();
+      event.preventDefault();
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasChanges, workspace]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== 's') {
+        return;
+      }
+
+      event.preventDefault();
+      workspace.save();
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [workspace]);
+};
 
 export const StoreProvider = ({ children }: { children: ReactNode }) => {
-  const [state, dispatch] = useReducer(reducer, initialState);
-  const value = {
-    ...state,
-    dispatch: actionsFactory(dispatch),
-  };
+  const [state, setState] = useState(initialState);
+  const [workspace] = useState(() => new Workspace(setState));
+
+  useEffect(() => workspace.start(), [workspace]);
+  useAutoSave(state, workspace);
+
+  const value = useMemo(() => ({ ...state, workspace }), [state, workspace]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 };

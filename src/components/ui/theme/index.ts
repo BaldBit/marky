@@ -29,7 +29,7 @@ export const theme = createTheme({
   palette: colors as PaletteOptions,
   customShadows,
   typography: {
-    fontFamily: 'Urbanist, sans-serif',
+    fontFamily: '"Urbanist Variable", sans-serif',
     htmlFontSize: 17.7, // base / default font size is 17.7px. 14px in rem is 0.9rem so 16/17.7 = 0.9
   },
   components: {

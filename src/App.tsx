@@ -3,7 +3,8 @@ import { GlobalStyles, ThemeProvider } from '@mui/material';
 
 import { StoreProvider } from '@store';
 import { theme } from '@ui/theme';
-import MarkyEditorPage from '@pages/MarkyEditor';
+import OfflineSupport from '@globals/OfflineSupport';
+import WorkspacePage from '@pages/Workspace';
 
 const defaultStyles = (
   <GlobalStyles
@@ -45,7 +46,8 @@ function App() {
         <ThemeProvider theme={theme}>
           <CssBaseline />
           {defaultStyles}
-          <MarkyEditorPage />
+          <WorkspacePage />
+          <OfflineSupport />
         </ThemeProvider>
       </StoreProvider>
     </>

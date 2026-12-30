@@ -1,26 +1,23 @@
 {
   "env": {
     "browser": true,
-    "es2021": true,
-    "es6": true
+    "es2021": true
   },
+  "parser": "@typescript-eslint/parser",
   "extends": [
     "plugin:react/recommended",
+    "plugin:react/jsx-runtime",
+    "plugin:react-hooks/recommended",
     "plugin:prettier/recommended",
     "plugin:@cspell/recommended"
   ],
-  "overrides": [],
   "parserOptions": {
     "ecmaVersion": "latest",
     "sourceType": "module"
   },
-  "plugins": [
-    "react",
-    "prettier"
-  ],
   "rules": {
-    "dot-notation": 0,
     "prettier/prettier": "error",
+    "react/prop-types": 0,
     "@cspell/spellchecker": [
       "error",
       {

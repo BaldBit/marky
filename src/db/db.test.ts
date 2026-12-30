@@ -1,0 +1,192 @@
+import 'fake-indexeddb/auto';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+
+import { Page } from '@type/workspace.types';
+import { isLive } from '@utils/pageTree';
+
+import * as db from './index';
+
+let spaceId: string;
+
+const add = async (title: string, parentId: string | null = null, content = '') =>
+  (await db.createPages({ spaceId, parentId }, [{ title, content }])).pages![0];
+const load = db.loadWorkspace;
+const find = async (page: Page) => (await load()).pages.find((item) => item.id === page.id);
+const order = async (parentId: string | null = null) =>
+  (await load()).pages
+    .filter((page) => page.parentId === parentId && page.spaceId === spaceId)
+    .sort((a, b) => a.position - b.position)
+    .map((page) => page.title);
+
+afterEach(() => vi.useRealTimers());
+
+beforeEach(async () => {
+  await db.writeBackupData({ spaces: [], pages: [], originals: [], images: [], versions: [] }, true);
+  spaceId = (await db.createSpace('S')).spaces![0].id;
+});
+
+test('imports old files once, even when two tabs start together', async () => {
+  const files = [{ title: 'old', content: '# old', originalContent: '<h1>old</h1>' }];
+  await Promise.all([db.initWorkspace(files), db.initWorkspace(files)]);
+  const pages = (await load()).pages;
+
+  expect(pages.map((page) => [page.title, page.content])).toEqual([['old', '# old']]);
+  expect(await db.readOriginal(pages[0].id)).toBe('<h1>old</h1>');
+});
+
+test('moves pages within and between parents', async () => {
+  const [a, b, c] = [await add('a'), await add('b'), await add('c')];
+  await db.movePage(c.id, { spaceId, parentId: null }, a.id);
+  expect(await order()).toEqual(['c', 'a', 'b']);
+
+  await db.movePage(a.id, { spaceId, parentId: b.id }, null);
+  expect(await order()).toEqual(['c', 'b']);
+  expect(await order(b.id)).toEqual(['a']);
+});
+
+test('refuses to move a page into its own subpage', async () => {
+  const a = await add('a');
+  const b = await add('b', a.id);
+
+  await expect(db.movePage(a.id, { spaceId, parentId: b.id }, null)).rejects.toThrow('into itself');
+  expect((await find(a))?.parentId).toBeNull();
+});
+
+test('moves subpages along to another space', async () => {
+  const a = await add('a');
+  const b = await add('b', a.id);
+  const other = (await db.createSpace('Other')).spaces![0].id;
+  await db.movePage(a.id, { spaceId: other, parentId: null }, null);
+
+  expect((await find(b))?.spaceId).toBe(other);
+});
+
+test('keeps both versions when a page changed in another tab', async () => {
+  const page = await add('a', null, 'original');
+  await db.savePage({ ...page, content: 'from tab 1' });
+  const { copy } = await db.savePage({ ...page, content: 'from tab 2' });
+
+  expect((await find(page))?.content).toBe('from tab 1');
+  expect(await find(copy!)).toMatchObject({ title: 'a (conflicting copy)', content: 'from tab 2' });
+});
+
+test('keeps an edit to a page that was permanently deleted with its space', async () => {
+  const page = await add('a');
+  await db.updateSpace(spaceId, { deletedAt: 1 });
+  await db.purge([spaceId]);
+  const { copy } = await db.savePage({ ...page, content: 'unsaved' });
+  const data = await load();
+
+  expect(data.spaces.map((space) => space.name)).toEqual(['Recovered pages']);
+  expect(isLive(data, data.pages.find((item) => item.id === copy!.id)!)).toBe(true);
+});
+
+test('hides subpages with a trashed page and brings them back', async () => {
+  const a = await add('a');
+  const b = await add('b', a.id);
+  const live = async () => {
+    const data = await load();
+    return data.pages.filter((page) => isLive(data, page)).map((page) => page.title);
+  };
+
+  await db.trashPage(a.id);
+  expect(await live()).toEqual([]);
+  await db.restorePage(a.id);
+  expect((await live()).sort()).toEqual(['a', 'b']);
+
+  // Restoring a subpage alone moves it out of its trashed parent.
+  await db.trashPage(b.id);
+  await db.trashPage(a.id);
+  await db.restorePage(b.id);
+  expect(await live()).toEqual(['b']);
+});
+
+test('purging removes subpages, but not ones trashed separately or already restored', async () => {
+  const a = await add('a');
+  const b = await add('b', a.id);
+  const c = await add('c', a.id);
+  const restored = await add('restored');
+  await db.trashPage(c.id);
+  await db.trashPage(a.id);
+  await db.purge([a.id, restored.id]);
+
+  expect(await find(b)).toBeUndefined();
+  expect((await find(c))?.parentId).toBeNull();
+  expect(await find(restored)).toBeDefined();
+});
+
+test('creates nested pages in one go', async () => {
+  await db.createPages({ spaceId, parentId: null }, [
+    { id: 'p', title: 'parent', content: '' },
+    { parentId: 'p', title: 'child', content: '' },
+  ]);
+
+  expect(await order()).toEqual(['parent']);
+  expect(await order('p')).toEqual(['child']);
+});
+
+test('only removes old images that no page shows', async () => {
+  const image = (id: string, createdAt: number) => ({
+    id,
+    name: '',
+    type: 'image/png',
+    data: new Uint8Array(1),
+    createdAt,
+  });
+  await db.addImages([image('used', 1), image('unused', 1), image('recent', 9)]);
+  await add('a', null, '![x](#/image/used)');
+  await db.removeUnusedImages(5);
+
+  expect((await db.readImages(['used', 'unused', 'recent'])).map(({ id }) => id)).toEqual(['used', 'recent']);
+});
+
+test('changes details without touching text that was edited meanwhile', async () => {
+  const page = await add('a', null, 'text');
+  await db.updateDetails(page.id, { tags: ['x'] });
+  const { copy } = await db.savePage({ ...page, content: 'new text' });
+
+  expect(copy).toBeUndefined();
+  expect(await find(page)).toMatchObject({ content: 'new text', tags: ['x'] });
+});
+
+test('keeps a version of the first text, and then one for every ten minutes of writing', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2024, 0, 1) });
+  let page = await add('a', null, 'imported');
+  const edit = async (minutes: number, content: string) => {
+    vi.advanceTimersByTime(minutes * 60_000);
+    page = (await db.savePage({ ...page, content })).change.pages![0];
+  };
+  await edit(1, 'one');
+  await edit(1, 'two');
+  await edit(60, 'after a break');
+  await edit(1, 'more');
+
+  expect((await db.readVersions(page.id)).map(({ content }) => content)).toEqual(['two', 'imported']);
+});
+
+test('restores a version, and keeps the text it replaces', async () => {
+  const page = await add('a', null, 'old');
+  await db.savePage({ ...page, title: 'b', content: 'new' });
+  const [version] = await db.readVersions(page.id);
+  await new Promise((resolve) => setTimeout(resolve, 2));
+  await db.restoreVersion(page.id, version.createdAt);
+
+  expect(await find(page)).toMatchObject({ title: 'a', content: 'old', revision: 3 });
+  expect((await db.readVersions(page.id)).map(({ content }) => content)).toEqual(['new', 'old']);
+});
+
+test('keeps images of old versions, and deletes the versions with their page', async () => {
+  await db.addImages([{ id: 'i', name: '', type: 'image/png', data: new Uint8Array(1), createdAt: 1 }]);
+  const [page, other] = [await add('a', null, '![](#/image/i)'), await add('b', null, 'b')];
+  await db.savePage({ ...page, content: 'no image' });
+  await db.savePage({ ...other, content: 'c' });
+  await db.removeUnusedImages(5);
+  expect(await db.readImages(['i'])).toHaveLength(1);
+
+  await db.trashPage(page.id);
+  await db.purge([page.id]);
+  await db.removeUnusedImages(5);
+  expect(await db.readVersions(page.id)).toEqual([]);
+  expect(await db.readVersions(other.id)).toHaveLength(1);
+  expect(await db.readImages(['i'])).toEqual([]);
+});
