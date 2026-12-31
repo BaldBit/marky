@@ -34,15 +34,21 @@
 
 Type `/` for headings, tables, colored notes, diagrams, collapsible sections and templates. Paste from Word, Google Docs or a web page and keep the formatting. Drag blocks to move them, comment on any words, and switch to Markdown whenever you like.
 
+## Jot it down
+
+![The notes in Marky on a canvas, in colored groups](docs/images/notes.webp)
+
+Notes are for what is too small for a page. Move them around on a canvas, collect them in colored groups, or see the same notes as a grid or a list. Press Ctrl+/ and type to add one from anywhere, or paste text, a link or an image. When an idea has grown, turn its notes into a page.
+
 ## See where everything stands
 
 ![The board in Marky, with pages as cards in columns](docs/images/board.webp)
 
-Give pages a status and move them across a board. **Tasks** gathers the open checkboxes of every page in one list, with due dates, so that nothing stays hidden in last month's meeting notes.
+Give pages a status and move them across a board. **Tasks** gathers the open checkboxes of every page and note in one list, with due dates, so that nothing stays hidden in last month's meeting notes. **Calendar** shows the same tasks by month, and dragging one changes its date. A page list, by tag, status or place, keeps itself up to date inside a page.
 
 ## Find it again
 
-Search every title, word and tag with Ctrl+K, or Cmd+K on a Mac. Type `[[` to link pages: links survive renames and moves, and every page shows what links to it. Version history lets you compare and restore earlier versions.
+Press Ctrl+/, or Cmd+/ on a Mac, to search every title, word and tag, or to run a command without the mouse: format the selected text, insert a table, duplicate the page, go to the board. What it offers fits what you are doing. Open two pages side by side to read one while you write in the other. Type `[[` to link pages: links survive renames and moves, and every page shows what links to it. Version history lets you compare and restore earlier versions.
 
 ## At home on your phone
 

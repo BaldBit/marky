@@ -1,10 +1,11 @@
-import { ChangeEvent, ReactNode, useEffect, useRef, useState } from 'react';
+import { ChangeEvent, ReactNode, useRef, useState } from 'react';
 import { Box, Button, ButtonBase, Popover, Stack, TextField, Typography } from '@mui/material';
 
 import { useStore } from '@store';
+import { useCover } from '@hooks/useCover';
 import { Page } from '@type/workspace.types';
-import { COVER_COLORS, getCoverImage } from '@utils/covers';
-import { getImagePreview, storeImageFile } from '@utils/images';
+import { COVER_COLORS } from '@utils/covers';
+import { storeImageFile } from '@utils/images';
 
 const ICONS = [
   ...['📄', '📝', '📌', '📅', '✅', '⭐', '💡', '🔥', '🎯', '🚀', '🏠', '💼', '📊', '📈', '💰', '🧾'],
@@ -30,23 +31,11 @@ const TEXT = [
 
 /** Puts the cover of a page behind its header. The text is white on a darkened cover, to be readable on all of them. */
 export function PageCover({ page, children }: { page: Page; children: ReactNode }) {
-  const image = getCoverImage(page.cover);
-  const [url, setUrl] = useState('');
-
-  useEffect(() => {
-    let isCurrent = true;
-    setUrl('');
-    if (image) getImagePreview(image).then((found) => isCurrent && setUrl(found));
-    return () => {
-      isCurrent = false;
-    };
-  }, [image]);
-
-  const background = image ? url && `url("${url}")` : COVER_COLORS[page.cover ?? '']?.background;
-  if (!image && !background) return <>{children}</>;
+  const { isImage, background } = useCover(page.cover);
+  if (!isImage && !background) return <>{children}</>;
 
   // An image can be white, so it needs more.
-  const shade = `rgba(0, 0, 0, ${image ? 0.6 : 0.45})`;
+  const shade = `rgba(0, 0, 0, ${isImage ? 0.6 : 0.45})`;
   return (
     <Box
       sx={{

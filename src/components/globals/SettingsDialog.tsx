@@ -1,8 +1,9 @@
-import { ReactNode } from 'react';
+import { ReactNode, useState } from 'react';
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography } from '@mui/material';
 
 import { Backup } from '@hooks/useBackup';
 import { useInstallPrompt } from '@hooks/useInstallPrompt';
+import { useStore } from '@store';
 
 import ColorModeSwitch, { ColorModeProps } from './ColorModeSwitch';
 import RestoreBackup from './RestoreBackup';
@@ -12,6 +13,14 @@ type Props = ColorModeProps & { backup: Backup; onClose: () => void };
 export default function SettingsDialog({ backup, onClose, ...colorModeProps }: Props) {
   const install = useInstallPrompt();
   const { backedUpAt, backUp } = backup;
+  const { workspace } = useStore();
+  const [isAdding, setIsAdding] = useState(false);
+
+  const handleOnAddExample = async () => {
+    setIsAdding(true);
+    await workspace.addExampleSpace();
+    onClose();
+  };
 
   return (
     <Dialog open maxWidth="xs" fullWidth onClose={onClose} aria-labelledby="settings-title">
@@ -33,6 +42,14 @@ export default function SettingsDialog({ backup, onClose, ...colorModeProps }: P
               <Button onClick={backUp}>Download a backup</Button>
               <RestoreBackup />
             </Stack>
+          </Section>
+          <Section
+            title="Example space"
+            detail="Adds a space with pages, tasks, comments and more, to try every feature. Your own pages stay as they are."
+          >
+            <Button variant="outlined" disabled={isAdding} onClick={handleOnAddExample}>
+              Add an example space
+            </Button>
           </Section>
           {install && (
             <Section title="Install" detail="Opens Marky in its own window, like any other app.">

@@ -1,7 +1,18 @@
 import { strFromU8, unzipSync } from 'fflate';
 import uuid from 'short-uuid';
 
-import { BackupData, Comment, Original, Page, PageLock, PageVersion, Space, StoredImage } from '@type/workspace.types';
+import {
+  BackupData,
+  Comment,
+  Note,
+  NoteGroup,
+  Original,
+  Page,
+  PageLock,
+  PageVersion,
+  Space,
+  StoredImage,
+} from '@type/workspace.types';
 
 import { toWorkspaceFiles, zipFiles } from './exportFiles';
 import { pageLink, replaceLinks } from './links';
@@ -10,20 +21,22 @@ import { getAncestors } from './pageTree';
 const DATA_FILE = 'backup.json';
 const FORMAT = 'marky-backup';
 /**
- * Version 1 had no images, version 2 had no page versions, and version 3 had no locked pages. An app from before those
- * would restore them as empty, so it has to refuse the file.
+ * Version 1 had no images, version 2 had no page versions, version 3 had no locked pages, and version 4 had no notes. An
+ * app from before those would lose them, so it has to refuse the file.
  */
-const VERSION = 4;
+const VERSION = 5;
 const IMAGE_FOLDER = 'data/images/';
 
 /** The zip holds the data to restore, and the pages as markdown files that can be read without the app. */
-export const createBackup = ({ spaces, pages, originals, images, versions }: BackupData) =>
+export const createBackup = ({ spaces, pages, notes, noteGroups, originals, images, versions }: BackupData) =>
   zipFiles({
     [DATA_FILE]: JSON.stringify({
       format: FORMAT,
       version: VERSION,
       spaces,
       pages,
+      notes,
+      noteGroups,
       originals,
       versions,
       images: images.map(({ id, name, type, createdAt }) => ({ id, name, type, createdAt })),
@@ -102,7 +115,7 @@ export const parseBackup = (file: Uint8Array): BackupData => {
   }
 
   if (!isObject(json) || json.format !== FORMAT) throw new Error('This file is not a Marky backup');
-  if (![1, 2, 3, VERSION].includes(json.version as number))
+  if (![1, 2, 3, 4, VERSION].includes(json.version as number))
     throw new Error('This backup was made by a newer version of the app');
 
   try {
@@ -160,13 +173,43 @@ export const parseBackup = (file: Uint8Array): BackupData => {
       lock: item.has('lock') ? readLock(reader(item.raw('lock'))) : undefined,
     }));
 
-    checkUnique([...spaces, ...pages].map((item) => item.id));
+    const hasNotes = Number(json.version) >= 5;
+    const notes = readList<Note>(hasNotes ? json.notes : [], (item) => ({
+      id: item.text('id'),
+      spaceId: item.text('spaceId'),
+      groupId: item.optionalText('groupId'),
+      content: item.text('content'),
+      color: item.optionalText('color') ?? undefined,
+      isPinned: item.flag('isPinned'),
+      x: item.number('x'),
+      y: item.number('y'),
+      width: item.number('width'),
+      height: item.optionalNumber('height'),
+      raisedAt: item.number('raisedAt'),
+      createdAt: item.number('createdAt'),
+      updatedAt: item.number('updatedAt'),
+      deletedAt: item.optionalNumber('deletedAt'),
+    }));
+    const noteGroups = readList<NoteGroup>(hasNotes ? json.noteGroups : [], (item) => ({
+      id: item.text('id'),
+      spaceId: item.text('spaceId'),
+      name: item.text('name'),
+      color: item.optionalText('color') ?? undefined,
+      x: item.number('x'),
+      y: item.number('y'),
+      width: item.number('width'),
+      height: item.number('height'),
+    }));
+
+    checkUnique([...spaces, ...pages, ...notes, ...noteGroups].map((item) => item.id));
     checkUnique(originals.map((original) => original.pageId));
     checkUnique(images.map((image) => image.id));
     const spaceIds = new Set(spaces.map((space) => space.id));
     const byId = new Map(pages.map((page) => [page.id, page]));
+    if ([...pages, ...notes, ...noteGroups].some((item) => !spaceIds.has(item.spaceId))) {
+      throw new Error('Unknown space');
+    }
     pages.forEach((page) => {
-      if (!spaceIds.has(page.spaceId)) throw new Error('Unknown space');
       if (!page.parentId) return;
       if (byId.get(page.parentId)?.spaceId !== page.spaceId) throw new Error('Unknown parent');
       if (!getRoot(pages, page)) throw new Error('Circular parents');
@@ -175,6 +218,8 @@ export const parseBackup = (file: Uint8Array): BackupData => {
     return {
       spaces,
       pages,
+      notes,
+      noteGroups,
       originals: originals.filter((original) => byId.has(original.pageId)),
       images,
       versions: versions.filter((version) => byId.has(version.pageId)),
@@ -195,8 +240,18 @@ const getRoot = (pages: Page[], page: Page) => {
  * Gives every record a new id, so that a backup can be added next to the pages it was made from.
  * Images keep theirs: they never change, so the same id is the same image.
  */
-export const withNewIds = ({ spaces, pages, originals, images, versions }: BackupData): BackupData => {
-  const ids = new Map([...spaces, ...pages].map((item) => [item.id, uuid.generate() as string]));
+export const withNewIds = ({
+  spaces,
+  pages,
+  notes,
+  noteGroups,
+  originals,
+  images,
+  versions,
+}: BackupData): BackupData => {
+  const ids = new Map(
+    [...spaces, ...pages, ...notes, ...noteGroups].map((item) => [item.id, uuid.generate() as string])
+  );
   const newId = (id: string) => ids.get(id) as string;
   const withNewLinks = (content: string) =>
     replaceLinks(content, { page: (id) => (ids.has(id) ? pageLink(newId(id)) : undefined) });
@@ -210,6 +265,14 @@ export const withNewIds = ({ spaces, pages, originals, images, versions }: Backu
       parentId: page.parentId && newId(page.parentId),
       content: withNewLinks(page.content),
     })),
+    notes: notes.map((note) => ({
+      ...note,
+      id: newId(note.id),
+      spaceId: newId(note.spaceId),
+      groupId: ids.get(note.groupId ?? '') ?? null,
+      content: withNewLinks(note.content),
+    })),
+    noteGroups: noteGroups.map((group) => ({ ...group, id: newId(group.id), spaceId: newId(group.spaceId) })),
     originals: originals.map((original) => ({ ...original, pageId: newId(original.pageId) })),
     images,
     versions: versions.map((version) => ({

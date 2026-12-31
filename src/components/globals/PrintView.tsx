@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Box, GlobalStyles, ThemeProvider, Typography } from '@mui/material';
 
+import { useWrittenOut } from '@hooks/useWrittenOut';
 import { Page } from '@type/workspace.types';
 import { getTitle } from '@utils/index';
 import MarkdownPreview from '@ui/MarkdownPreview';
@@ -12,6 +13,7 @@ type Props = { page: Page; onClose: () => void };
 
 /** Lays out a page for paper, and opens the browser's print dialog, which can also save it as a PDF. */
 export default function PrintView({ page, onClose }: Props) {
+  const markdown = useWrittenOut(page);
   const hasPrinted = useRef(false);
 
   useEffect(() => {
@@ -64,7 +66,7 @@ export default function PrintView({ page, onClose }: Props) {
           <PageIcon icon={page.icon} />
           {getTitle(page)}
         </Typography>
-        <MarkdownPreview markdown={page.content} isExpanded onReady={handleOnReady} />
+        <MarkdownPreview markdown={markdown} isExpanded onReady={handleOnReady} />
       </Box>
     </ThemeProvider>,
     document.body

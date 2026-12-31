@@ -27,6 +27,7 @@ export const READING_WIDTH = 760;
 export const readingColumn = `max(20px, calc(50% - ${READING_WIDTH / 2}px))`;
 
 /** The widths of the cards beside the text: the outline and the comments. */
+export const SIDEBAR_WIDTH = 288;
 export const PANEL_WIDTHS = { left: 240, right: 300 };
 
 /** The color of what opens above, or floats over, the page. It is a little lighter in the dark, where shadows do not show. */
@@ -203,3 +204,16 @@ export const documentStyles = (theme: Theme) => ({
   '& hr': { border: 0, borderTop: `1px solid ${theme.palette.divider}`, margin: '2em 0' },
   ...getNoteStyles(theme),
 });
+
+/** For one of two pages beside each other. It has half of the room, so it changes its layout at twice the width. */
+export const toPaneTheme = (theme: Theme): Theme => {
+  const { xs, sm, md, lg, xl } = theme.breakpoints.values;
+  const values = {
+    xs,
+    sm: 2 * sm + SIDEBAR_WIDTH,
+    md: 2 * md + SIDEBAR_WIDTH,
+    lg: 2 * lg + SIDEBAR_WIDTH,
+    xl: 2 * xl + SIDEBAR_WIDTH,
+  };
+  return { ...theme, breakpoints: createTheme({ breakpoints: { values } }).breakpoints };
+};

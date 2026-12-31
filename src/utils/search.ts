@@ -1,16 +1,18 @@
-import { Page } from '@type/workspace.types';
+import { Note, Page } from '@type/workspace.types';
 
 import { getTitle } from './index';
 
 const BEFORE_MATCH = 50;
 const SNIPPET_LENGTH = 180;
 
-/** Pages are replaced when they change, so a text belongs to its page object for as long as that exists. */
-const texts = new WeakMap<Page, { text: string; lower: string }>();
+/** Pages and notes are replaced when they change, so a text belongs to its object for as long as that exists. */
+const texts = new WeakMap<Pick<Page, 'content'>, { text: string; lower: string }>();
 
 /** The words of markdown as they are read, without link targets and most of the markup. */
 export const toPlainText = (markdown: string) =>
   markdown
+    // A page list only has its rule.
+    .replace(/^```pages[ \t]*\n[^`]*```/gm, ' ')
     .replace(/<\/?(?:details|summary)\b[^>]*>/gi, ' ')
     .replace(/&#(x[\da-f]{2}|\d{2,3});/gi, (_, code: string) => String.fromCharCode(Number(code.replace(/^x/i, '0x'))))
     .replace(/^([ \t]*>[ \t]*)\[!\w+\][ \t]*$/gm, '$1')
@@ -24,7 +26,7 @@ export const toPlainText = (markdown: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-const getText = (page: Page) => {
+const getText = (page: Pick<Page, 'content'>) => {
   let known = texts.get(page);
   if (!known) {
     const text = toPlainText(page.content);
@@ -47,7 +49,7 @@ const getRank = (page: Page, terms: string[]) => {
   return getText(page).lower.includes(phrase) ? 1 : 0;
 };
 
-const getSnippet = (page: Page, terms: string[]) => {
+const getSnippet = (page: Pick<Page, 'content'>, terms: string[]) => {
   const { text, lower } = getText(page);
   const found = terms.map((term) => lower.indexOf(term)).filter((index) => index !== -1);
   if (!found.length) return '';
@@ -75,4 +77,15 @@ export const searchPages = <T extends Page>(pages: T[], query: string, tags: str
     .map((page) => ({ page, rank: terms.length ? getRank(page, terms) : 0 }))
     .sort((a, b) => b.rank - a.rank || b.page.updatedAt - a.page.updatedAt)
     .map(({ page }) => ({ page, snippet: getSnippet(page, terms) }));
+};
+
+export type NoteResult = { note: Note; snippet: string };
+
+/** Finds the notes that have all the words of the query. Those that changed last come first. */
+export const searchNotes = (notes: Note[], query: string): NoteResult[] => {
+  const terms = getTerms(query);
+  return notes
+    .filter((note) => terms.every((term) => getText(note).lower.includes(term)))
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .map((note) => ({ note, snippet: getSnippet(note, terms) }));
 };

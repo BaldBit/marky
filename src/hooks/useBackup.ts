@@ -19,12 +19,14 @@ export type Backup = {
 
 /** Backs up everything to a file, and tells when the last backup is old. */
 export const useBackup = (): Backup => {
-  const { pages, workspace } = useStore();
+  const { pages, notes, workspace } = useStore();
   const [{ backedUpAt, remindAt }, setReminder] = useLocalStorage(BACKUP_REMINDER_KEY, { backedUpAt: 0, remindAt: 0 });
   const [openedAt] = useState(Date.now);
 
   // Changes since the last backup that have been at risk for a while.
-  const oldestAtRisk = Math.min(...pages.filter((page) => page.updatedAt > backedUpAt).map((page) => page.updatedAt));
+  const oldestAtRisk = Math.min(
+    ...[...pages, ...notes].map(({ updatedAt }) => updatedAt).filter((updatedAt) => updatedAt > backedUpAt)
+  );
   const isReminding = openedAt > remindAt && oldestAtRisk < openedAt - BACKUP_REMINDER_INTERVAL;
 
   const backUp = async () => {

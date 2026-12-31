@@ -10,8 +10,12 @@ const IMAGE_LINK = /#\/image\/([\w-]+)/g;
 export const findPageIds = (markdown: string) => Array.from(markdown.matchAll(PAGE_LINK), ([, id]) => id);
 export const findImageIds = (markdown: string) => Array.from(markdown.matchAll(IMAGE_LINK), ([, id]) => id);
 
-/** Every image that a page needs, also while its text is locked. */
-export const findImageIdsOf = ({ content, cover = '', lock }: Pick<Page, 'content' | 'cover' | 'lock'>) => [
+/** Every image that a page or note needs, also while its text is locked. */
+export const findImageIdsOf = ({
+  content,
+  cover = '',
+  lock,
+}: Pick<Page, 'content'> & Partial<Pick<Page, 'cover' | 'lock'>>) => [
   ...findImageIds(content),
   ...findImageIds(cover),
   ...(lock?.imageIds ?? []),

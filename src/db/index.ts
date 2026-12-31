@@ -4,10 +4,14 @@ import {
   BackupData,
   Change,
   NewPage,
+  Note,
+  NoteGroup,
+  NotesData,
   Original,
   Page,
   PageDetails,
   PageLocation,
+  Patch,
   Space,
   StoredImage,
   WorkspaceData,
@@ -39,6 +43,15 @@ const readWorkspace = async (tx: Transaction<'readonly'> | Write): Promise<Works
   return { spaces, pages };
 };
 
+const readNotes = async (tx: Transaction<'readonly'> | Write): Promise<NotesData> => {
+  const [notes, noteGroups] = await Promise.all([
+    (tx as Transaction<'readonly'>).objectStore('notes').getAll(),
+    (tx as Transaction<'readonly'>).objectStore('noteGroups').getAll(),
+  ]);
+
+  return { notes, noteGroups };
+};
+
 /** The keys of all versions of a page. A list sorts after every number. */
 const versionsOf = (pageId: string) => IDBKeyRange.bound([pageId], [pageId, []]);
 
@@ -46,9 +59,13 @@ const write = async (tx: Write, change: Change): Promise<Change> => {
   await Promise.all([
     ...(change.spaces ?? []).map((space) => tx.objectStore('spaces').put(space)),
     ...(change.pages ?? []).map((page) => tx.objectStore('pages').put(page)),
+    ...(change.notes ?? []).map((note) => tx.objectStore('notes').put(note)),
+    ...(change.noteGroups ?? []).map((group) => tx.objectStore('noteGroups').put(group)),
     ...(change.removedIds ?? []).flatMap((id) => [
       tx.objectStore('spaces').delete(id),
       tx.objectStore('pages').delete(id),
+      tx.objectStore('notes').delete(id),
+      tx.objectStore('noteGroups').delete(id),
       tx.objectStore('originals').delete(id),
       tx.objectStore('versions').delete(versionsOf(id)),
     ]),
@@ -93,7 +110,8 @@ const addPages = async (tx: Write, location: PageLocation, inputs: NewPage[]): P
   return pages;
 };
 
-export const loadWorkspace = () => transact('readonly', readWorkspace);
+export const loadWorkspace = () =>
+  transact('readonly', async (tx) => ({ ...(await readWorkspace(tx)), ...(await readNotes(tx)) }));
 
 /** Creates the first space, with the files from before spaces existed. Only the first call does anything. */
 export const initWorkspace = (legacyFiles: NewPage[]) =>
@@ -255,40 +273,78 @@ export const updateStatuses = (spaceId: string, statuses: string[], renamed?: { 
     });
   });
 
-/** Moves a page and its subpages to another place, in front of the page `beforeId`, or last when it is null. */
-export const movePage = (id: string, target: PageLocation, beforeId: string | null) =>
+const moveIn = async (tx: Write, id: string, target: PageLocation, beforeId: string | null) => {
+  const data = await readWorkspace(tx);
+  const page = requirePage(data, id);
+  const descendants = getDescendants(data.pages, id);
+
+  if (requireSpace(data, target.spaceId).deletedAt) throw new Error('This space is in the trash');
+  if (target.parentId) {
+    const parent = requirePage(data, target.parentId);
+    if (parent === page || descendants.includes(parent)) throw new Error('A page cannot be moved into itself');
+    if (parent.spaceId !== target.spaceId || !isLive(data, parent)) throw new Error('The parent page has moved');
+  }
+
+  const siblings = siblingsAt(data, target).filter((item) => item !== page);
+  const index = siblings.findIndex((item) => item.id === beforeId);
+  siblings.splice(index === -1 ? siblings.length : index, 0, { ...page, ...target });
+
+  return write(tx, {
+    pages: [
+      ...siblings
+        .map((item, position) => ({ ...item, position }))
+        .filter((item, i) => item.id === id || item.position !== siblings[i].position),
+      ...descendants
+        .filter((item) => item.spaceId !== target.spaceId)
+        .map((item) => ({ ...item, spaceId: target.spaceId })),
+    ],
+  });
+};
+
+/** Moves pages with their subpages to another place, in front of the page `beforeId`, or last when it is null. */
+export const movePages = (ids: string[], target: PageLocation, beforeId: string | null) =>
+  transact('readwrite', async (tx): Promise<Change> => {
+    // Moving one can change others, so the last state of each is what counts.
+    const moved = new Map<string, Page>();
+    for (const id of ids) {
+      (await moveIn(tx, id, target, beforeId)).pages?.forEach((page) => moved.set(page.id, page));
+    }
+    return { pages: [...moved.values()] };
+  });
+
+export const trashPages = (ids: string[]) =>
   transact('readwrite', async (tx) => {
     const data = await readWorkspace(tx);
-    const page = requirePage(data, id);
-    const descendants = getDescendants(data.pages, id);
+    const deletedAt = Date.now();
+    return write(tx, { pages: ids.map((id) => ({ ...requirePage(data, id), deletedAt })) });
+  });
 
-    if (requireSpace(data, target.spaceId).deletedAt) throw new Error('This space is in the trash');
-    if (target.parentId) {
-      const parent = requirePage(data, target.parentId);
-      if (parent === page || descendants.includes(parent)) throw new Error('A page cannot be moved into itself');
-      if (parent.spaceId !== target.spaceId || !isLive(data, parent)) throw new Error('The parent page has moved');
-    }
-
-    const siblings = siblingsAt(data, target).filter((item) => item !== page);
-    const index = siblings.findIndex((item) => item.id === beforeId);
-    siblings.splice(index === -1 ? siblings.length : index, 0, { ...page, ...target });
-
+export const addTags = (ids: string[], tags: string[]) =>
+  transact('readwrite', async (tx) => {
+    const data = await readWorkspace(tx);
+    const updatedAt = Date.now();
     return write(tx, {
-      pages: [
-        ...siblings
-          .map((item, position) => ({ ...item, position }))
-          .filter((item, i) => item.id === id || item.position !== siblings[i].position),
-        ...descendants
-          .filter((item) => item.spaceId !== target.spaceId)
-          .map((item) => ({ ...item, spaceId: target.spaceId })),
-      ],
+      pages: ids.map((id) => {
+        const page = requirePage(data, id);
+        return { ...page, tags: [...new Set([...(page.tags ?? []), ...tags])], updatedAt };
+      }),
     });
   });
 
-export const trashPage = (id: string) =>
-  transact('readwrite', async (tx) =>
-    write(tx, { pages: [{ ...requirePage(await readWorkspace(tx), id), deletedAt: Date.now() }] })
-  );
+/** Changes the text of several pages at once, or of none. What each had until then becomes a version. */
+export const rewritePages = (changes: Pick<Page, 'id' | 'revision' | 'content'>[]) =>
+  transact('readwrite', async (tx) => {
+    const data = await readWorkspace(tx);
+    const updatedAt = Date.now();
+    const pages: Page[] = [];
+    for (const { id, revision, content } of changes) {
+      const page = requirePage(data, id);
+      if (page.revision !== revision || page.lock) throw new Error('A page was changed in another tab. Try again.');
+      await addVersion(tx, page);
+      pages.push({ ...page, content, updatedAt, revision: revision + 1 });
+    }
+    return write(tx, { pages });
+  });
 
 /** Puts a page back where it was, or at the top level of its space when its parent is gone or in the trash. */
 export const restorePage = (id: string) =>
@@ -300,10 +356,64 @@ export const restorePage = (id: string) =>
     return write(tx, { pages: [{ ...page, parentId: parent && isLive(data, parent) ? parent.id : null }] });
   });
 
-/** Permanently deletes the given trashed pages and spaces with everything in them. */
+export const addNotes = (notes: Note[], noteGroups: NoteGroup[] = []) =>
+  transact('readwrite', async (tx) => {
+    const data = await readWorkspace(tx);
+    [...notes, ...noteGroups].forEach(({ spaceId }) => requireSpace(data, spaceId));
+    return write(tx, { notes, noteGroups });
+  });
+
+const applyPatches = <T extends { id: string }>(items: T[], patches: Patch<T>[]) =>
+  patches.flatMap((patch) => {
+    const item = items.find(({ id }) => id === patch.id);
+    // It can be gone, deleted in another tab.
+    return item ? [{ ...item, ...patch }] : [];
+  });
+
+/** Changes some fields of notes and groups, and leaves the others as they are stored. */
+export const updateNotes = (notes: Patch<Note>[], noteGroups: Patch<NoteGroup>[] = []) =>
+  transact('readwrite', async (tx) => {
+    const stored = await readNotes(tx);
+    return write(tx, {
+      notes: applyPatches(stored.notes, notes),
+      noteGroups: applyPatches(stored.noteGroups, noteGroups),
+    });
+  });
+
+/**
+ * Stores the text of a note that had the text `base` before. If it was changed in the meantime, in another tab, both
+ * are kept: the given one becomes a new note. The first of the returned notes has the given text.
+ */
+export const saveNote = (note: Note, base: string | null) =>
+  transact('readwrite', async (tx) => {
+    requireSpace(await readWorkspace(tx), note.spaceId);
+    const stored = await tx.objectStore('notes').get(note.id);
+    const { content } = note;
+    const updatedAt = Date.now();
+
+    if (!stored) return write(tx, { notes: [{ ...note, updatedAt }] });
+    if (stored.content === base || stored.content === content) {
+      return write(tx, { notes: [{ ...stored, content, updatedAt }] });
+    }
+    const copy = { ...stored, id: uuid.generate(), content, updatedAt, x: stored.x + 24, y: stored.y + 24 };
+    return write(tx, { notes: [copy] });
+  });
+
+/** Removes a group. Its notes stay where they are. */
+export const removeNoteGroup = (id: string) =>
+  transact('readwrite', async (tx) => {
+    const { notes } = await readNotes(tx);
+    return write(tx, {
+      notes: notes.filter((note) => note.groupId === id).map((note) => ({ ...note, groupId: null })),
+      removedIds: [id],
+    });
+  });
+
+/** Permanently deletes the given trashed pages, notes and spaces with everything in them. */
 export const purge = (ids: string[]) =>
   transact('readwrite', async (tx) => {
     const { spaces, pages } = await readWorkspace(tx);
+    const { notes, noteGroups } = await readNotes(tx);
     const removed = new Set<string>();
 
     // Something restored in another tab in the meantime is no longer in the trash, so it stays.
@@ -311,7 +421,9 @@ export const purge = (ids: string[]) =>
       .filter((space) => ids.includes(space.id) && space.deletedAt)
       .forEach((space) => {
         removed.add(space.id);
-        pages.filter((page) => page.spaceId === space.id).forEach((page) => removed.add(page.id));
+        [...pages, ...notes, ...noteGroups]
+          .filter((item) => item.spaceId === space.id)
+          .forEach((item) => removed.add(item.id));
       });
 
     const removeWithSubpages = (page: Page) => {
@@ -321,6 +433,7 @@ export const purge = (ids: string[]) =>
       pages.filter((item) => item.parentId === page.id && !item.deletedAt).forEach(removeWithSubpages);
     };
     pages.filter((page) => ids.includes(page.id) && page.deletedAt).forEach(removeWithSubpages);
+    notes.filter((note) => ids.includes(note.id) && note.deletedAt).forEach((note) => removed.add(note.id));
 
     return write(tx, {
       removedIds: [...removed],
@@ -340,11 +453,12 @@ export const readImages = (ids: string[]) =>
     return images.filter((image): image is StoredImage => !!image);
   });
 
-/** Deletes the images that no page or version shows. Recent ones stay, because undo can still bring them back. */
+/** Deletes the images that no page, note or version shows. Recent ones stay, because undo can still bring them back. */
 export const removeUnusedImages = (createdBefore: number) =>
   transact('readwrite', async (tx) => {
     const { pages } = await readWorkspace(tx);
-    const used = new Set(pages.flatMap(findImageIdsOf));
+    const { notes } = await readNotes(tx);
+    const used = new Set([...pages, ...notes].flatMap(findImageIdsOf));
     for (let cursor = await tx.objectStore('versions').openCursor(); cursor; cursor = await cursor.continue()) {
       findImageIds(cursor.value.content).forEach((id) => used.add(id));
     }
@@ -362,7 +476,7 @@ export const readBackupData = () =>
     const originals: Original[] = await tx.objectStore('originals').getAll();
     const images = await tx.objectStore('images').getAll();
     const versions = await tx.objectStore('versions').getAll();
-    return { ...(await readWorkspace(tx)), originals, images, versions };
+    return { ...(await readWorkspace(tx)), ...(await readNotes(tx)), originals, images, versions };
   });
 
 /** Adds the given records, after removing everything else when `replace` is set. */
@@ -375,6 +489,8 @@ export const writeBackupData = (data: BackupData, replace: boolean) =>
         tx.objectStore('originals').clear(),
         tx.objectStore('images').clear(),
         tx.objectStore('versions').clear(),
+        tx.objectStore('notes').clear(),
+        tx.objectStore('noteGroups').clear(),
       ]);
     }
 
@@ -382,6 +498,8 @@ export const writeBackupData = (data: BackupData, replace: boolean) =>
     await write(tx, {
       spaces: sortByPosition(data.spaces).map((space, index) => ({ ...space, position: start + index })),
       pages: data.pages,
+      notes: data.notes,
+      noteGroups: data.noteGroups,
     });
     await Promise.all(data.originals.map((original) => tx.objectStore('originals').put(original)));
     await Promise.all(data.versions.map((version) => tx.objectStore('versions').put(version)));

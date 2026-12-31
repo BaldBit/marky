@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Box, Button, Stack, Theme, Typography, useMediaQuery } from '@mui/material';
 
 import { useStore } from '@store';
@@ -16,15 +16,21 @@ import LockedPage from './LockedPage';
 import MDEditor from './MDEditor';
 import Outline from './Outline';
 import PageBar from './PageBar';
+import PageCommands from './PageCommands';
 import PageHeader from './PageHeader';
 
-type Props = { pageId: string; onOpenTag: (tag: string) => void };
+type Props = {
+  pageId: string;
+  onOpenTag: (tag: string) => void;
+  /** Set when there is another page beside it. */
+  onClose?: () => void;
+};
 
-export default function PageView({ pageId, onOpenTag }: Props) {
+export default function PageView({ pageId, ...props }: Props) {
   const { spaces, pages } = useStore();
   const page = pages.find((item) => item.id === pageId);
 
-  if (page && isLive({ spaces, pages }, page)) return <LivePage page={page} onOpenTag={onOpenTag} />;
+  if (page && isLive({ spaces, pages }, page)) return <LivePage page={page} {...props} />;
 
   return (
     <Stack height="100%" justifyContent="center" alignItems="center" textAlign="center" spacing={2} p={3}>
@@ -33,11 +39,18 @@ export default function PageView({ pageId, onOpenTag }: Props) {
         {page ? 'This page is in the trash' : 'This page does not exist, or was deleted for good'}
       </Typography>
       {page && <Button href={TRASH_URL}>Open trash</Button>}
+      {props.onClose && (
+        <Button variant="outlined" onClick={props.onClose}>
+          Close
+        </Button>
+      )}
     </Stack>
   );
 }
 
-function LivePage({ page, onOpenTag }: { page: OpenPage; onOpenTag: Props['onOpenTag'] }) {
+function LivePage({ page, onOpenTag, onClose }: Omit<Props, 'pageId'> & { page: OpenPage }) {
+  const { workspace } = useStore();
+  const root = useRef<HTMLDivElement>(null);
   // Decided once, so that the focus does not move while the first words are typed.
   const [isNew] = useState(!page.title && !page.content);
 
@@ -46,9 +59,13 @@ function LivePage({ page, onOpenTag }: { page: OpenPage; onOpenTag: Props['onOpe
   // Stay as they are for the next page.
   const [panels, setPanels] = useLocalStorage(PAGE_PANELS_KEY, { outline: false, comments: false });
   // With both, no room would be left for the page.
-  const hasRoomForBoth = useMediaQuery<Theme>((theme) => theme.breakpoints.up(1400), { noSsr: true });
+  const isVeryWide = useMediaQuery<Theme>((theme) => theme.breakpoints.up(1400), { noSsr: true });
+  const hasRoomForBoth = isVeryWide && !onClose;
   const editorView = useMemo(
     () => ({
+      pageId: page.id,
+      root,
+      onClose,
       isMarkdown,
       setIsMarkdown,
       hasOutline: panels.outline && (hasRoomForBoth || !panels.comments),
@@ -61,7 +78,7 @@ function LivePage({ page, onOpenTag }: { page: OpenPage; onOpenTag: Props['onOpe
         setPanels({ comments, outline: panels.outline && (hasRoomForBoth || !comments) }),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isMarkdown, panels, hasRoomForBoth, openComments]
+    [isMarkdown, panels, hasRoomForBoth, openComments, page.id, onClose]
   );
   const { isFocused } = useFocusMode();
   const hasPanels = !isMarkdown && !isFocused;
@@ -69,7 +86,8 @@ function LivePage({ page, onOpenTag }: { page: OpenPage; onOpenTag: Props['onOpe
 
   return (
     <EditorViewContext.Provider value={editorView}>
-      <Stack height="100%">
+      <Stack ref={root} height="100%">
+        <PageCommands page={page} />
         <PageBar page={page} />
         {page.lock && !page.isUnlocked ? (
           <LockedPage page={page} />
@@ -98,7 +116,14 @@ function LivePage({ page, onOpenTag }: { page: OpenPage; onOpenTag: Props['onOpe
                 }}
               >
                 <Outline page={page} />
-                <MDEditor key={page.loads} page={page} autoFocus={!isNew} />
+                <MDEditor
+                  key={page.loads}
+                  content={page.content}
+                  spaceId={page.spaceId}
+                  pageId={page.id}
+                  autoFocus={!isNew}
+                  onChange={(content) => workspace.editPage(page.id, { content })}
+                />
                 <Comments page={page} />
               </Box>
             </Box>

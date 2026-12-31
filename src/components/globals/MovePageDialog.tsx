@@ -3,35 +3,42 @@ import { Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, St
 
 import { useStore } from '@store';
 import { OpenPage } from '@store/reducer';
-import { getTitle } from '@utils/index';
+import { count, getTitle } from '@utils/index';
 import { getChildren, liveSpaces } from '@utils/pageTree';
 
-type Props = { page: OpenPage; onClose: () => void };
+type Props = { pages: OpenPage[]; onMove?: () => void; onClose: () => void };
 
-/** Moves a page without dragging, and to other spaces. */
-export default function MovePageDialog({ page, onClose }: Props) {
+/** Moves pages of one space without dragging, and to other spaces. */
+export default function MovePageDialog({ pages: moved, onMove, onClose }: Props) {
   const { spaces, pages, workspace } = useStore();
-  const [spaceId, setSpaceId] = useState(page.spaceId);
-  const [parentId, setParentId] = useState(page.parentId ?? '');
+  const [spaceId, setSpaceId] = useState(moved[0].spaceId);
+  const [parentId, setParentId] = useState(
+    moved.every((page) => page.parentId === moved[0].parentId) ? moved[0].parentId ?? '' : ''
+  );
 
   const children = getChildren(pages, spaceId);
   const listParents = (id: string | null, depth: number): { id: string; label: string }[] =>
     (children.get(id) ?? [])
-      // Leaves out the page with everything inside it.
-      .filter((item) => item.id !== page.id)
+      // Leaves out what is moved, with everything inside it.
+      .filter((item) => !moved.some(({ id: movedId }) => movedId === item.id))
       .flatMap((item) => [
         { id: item.id, label: '\u2003'.repeat(depth) + getTitle(item) },
         ...listParents(item.id, depth + 1),
       ]);
 
   const handleOnMove = () => {
-    workspace.movePage(page.id, { spaceId, parentId: parentId || null }, null);
+    workspace.movePages(
+      moved.map(({ id }) => id),
+      { spaceId, parentId: parentId || null },
+      null
+    );
+    onMove?.();
     onClose();
   };
 
   return (
     <Dialog open maxWidth="xs" fullWidth onClose={onClose}>
-      <DialogTitle>Move “{getTitle(page)}”</DialogTitle>
+      <DialogTitle>Move {moved.length === 1 ? `“${getTitle(moved[0])}”` : count(moved.length, 'page')}</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2}>
           <TextField
@@ -70,7 +77,10 @@ export default function MovePageDialog({ page, onClose }: Props) {
         <Button variant="outlined" onClick={onClose}>
           Cancel
         </Button>
-        <Button disabled={spaceId === page.spaceId && (parentId || null) === page.parentId} onClick={handleOnMove}>
+        <Button
+          disabled={moved.every((page) => spaceId === page.spaceId && (parentId || null) === page.parentId)}
+          onClick={handleOnMove}
+        >
           Move
         </Button>
       </DialogActions>

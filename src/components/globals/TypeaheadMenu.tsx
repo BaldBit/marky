@@ -46,6 +46,7 @@ export default function TypeaheadMenu<T extends TypeaheadOption>({
             sx={{ zIndex: 'modal' }}
           >
             <Paper
+              data-typeahead
               elevation={8}
               sx={{
                 width: 320,

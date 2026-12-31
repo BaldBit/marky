@@ -21,12 +21,10 @@ type PageHeading = Heading & { element: HTMLElement };
 type Node = OutlineNode<PageHeading>;
 
 /** The headings of the open page, as they are in the editor. */
-const findHeadings = (): PageHeading[] =>
-  Array.from(document.querySelectorAll<HTMLElement>('.marky-content :is(h1, h2, h3, h4, h5, h6)'))
+const findHeadings = (root: HTMLElement | null): PageHeading[] =>
+  Array.from(root?.querySelectorAll<HTMLElement>('.marky-content :is(h1, h2, h3, h4, h5, h6)') ?? [])
     .map((element) => ({ element, text: element.textContent?.trim() ?? '', level: Number(element.nodeName[1]) }))
     .filter(({ text }) => text);
-
-const findScroller = () => document.querySelector<HTMLElement>('[data-page-scroller]');
 
 const contains = (node: Node, element: HTMLElement | null): boolean =>
   node.heading.element === element || node.children.some((child) => contains(child, element));
@@ -35,7 +33,7 @@ type Props = { page: OpenPage };
 
 /** The headings of the page as a tree beside it, to go to one and to see which one is being read. */
 export default function Outline({ page }: Props) {
-  const { isMarkdown, hasOutline, setHasOutline } = useEditorView();
+  const { root, isMarkdown, hasOutline, setHasOutline } = useEditorView();
   const { isFocused } = useFocusMode();
   const isShown = hasOutline && !isMarkdown && !isFocused;
   const [headings, setHeadings] = useState<PageHeading[]>([]);
@@ -47,12 +45,12 @@ export default function Outline({ page }: Props) {
 
   useEffect(() => {
     if (!isShown) return;
-    const timeout = setTimeout(() => setHeadings(findHeadings()), FIND_DELAY);
+    const timeout = setTimeout(() => setHeadings(findHeadings(root.current)), FIND_DELAY);
     return () => clearTimeout(timeout);
-  }, [isShown, page.content, page.loads]);
+  }, [isShown, page.content, page.loads, root]);
 
   useEffect(() => {
-    const scroller = findScroller();
+    const scroller = root.current?.querySelector<HTMLElement>('[data-page-scroller]');
     if (!isShown || !scroller) return;
 
     const update = () => {
@@ -69,7 +67,7 @@ export default function Outline({ page }: Props) {
     update();
     scroller.addEventListener('scroll', update, { passive: true });
     return () => scroller.removeEventListener('scroll', update);
-  }, [isShown, headings]);
+  }, [isShown, headings, root]);
 
   const handleOnPick = (element: HTMLElement) => {
     picked.current = element;

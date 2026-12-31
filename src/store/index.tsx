@@ -2,20 +2,25 @@ import { createContext, ReactNode, useContext, useEffect, useMemo, useRef, useSt
 
 import { MAX_SAVE_DELAY, SAVE_DELAY, SAVE_RETRY_DELAY, UNUSED_IMAGE_AGE } from '@constants/index';
 import * as db from '@db/index';
-import { navigate, pageUrl } from '@hooks/useRoute';
+import { navigate } from '@hooks/useRoute';
 import {
   BackupData,
   Change,
   Comment,
   NewPage,
+  Note,
+  NoteGroup,
   Page,
   PageDetails,
   PageLocation,
+  Patch,
   StoredImage,
 } from '@type/workspace.types';
+import { toCopies } from '@utils/copyPages';
 import { readLegacyFiles } from '@utils/legacyFiles';
-import { findImageIds } from '@utils/links';
+import { findImageIds, pageLink } from '@utils/links';
 import { createLockKey, LockKey, seal, unseal } from '@utils/lock';
+import { getChildren } from '@utils/pageTree';
 
 import reducer, { Action, initialState, isModified, Notice, OpenPage, State } from './reducer';
 
@@ -157,7 +162,10 @@ class Workspace {
           const key = this.keys.get(sent.id);
           if (key && copy.lock) this.keys.set(copy.id, key);
           this.dispatch({ type: 'CONFLICTED', sent, copy, change });
-          if (window.location.hash === pageUrl(sent.id)) navigate(pageUrl(copy.id));
+          // It can also be one of two that are side by side.
+          if (window.location.hash.split('/').includes(sent.id)) {
+            navigate(window.location.hash.replace(sent.id, copy.id));
+          }
           this.notify('warning', `This page was changed in another tab. Your version was kept as “${copy.title}”.`);
         } else {
           this.dispatch({ type: 'SAVED', sent, stored: change.pages![0] });
@@ -241,10 +249,53 @@ class Workspace {
   restoreVersion = async (id: string, createdAt: number) =>
     (await this.save()) ? this.run(() => db.restoreVersion(id, createdAt)) : null;
 
-  movePage = (id: string, target: PageLocation, beforeId: string | null) =>
-    this.run(() => db.movePage(id, target, beforeId));
+  movePages = (ids: string[], target: PageLocation, beforeId: string | null) =>
+    this.run(() => db.movePages(ids, target, beforeId));
 
-  trashPage = (id: string) => this.run(() => db.trashPage(id));
+  trashPages = (ids: string[]) => this.run(() => db.trashPages(ids));
+
+  addTags = (ids: string[], tags: string[]) => this.run(() => db.addTags(ids, tags));
+
+  /** Changes the text of pages from outside the editor. The function gets each page as it is once all is saved. */
+  rewritePages = (ids: string[], rewrite: (content: string) => string) =>
+    this.run(async () => {
+      if (!(await this.save())) throw new Error('There are unsaved changes that could not be saved');
+      const pages = this.state.pages.filter((page) => ids.includes(page.id) && !page.lock);
+      return db.rewritePages(
+        pages
+          .map(({ id, revision, content }) => ({ id, revision, content: rewrite(content) }))
+          .filter(({ content }, index) => content !== pages[index].content)
+      );
+    });
+
+  /** Copies a page to right after it. */
+  duplicatePage = async (id: string, withSubpages: boolean) => {
+    if (!(await this.save())) return this.notify('error', 'Not copied, because the page could not be saved');
+    const page = this.find(id);
+    if (!page) return;
+    const { spaceId } = page;
+    const siblings = [...getChildren(this.state.pages, spaceId).values()].find((level) => level.includes(page)) ?? [];
+    const parentId = siblings.length && this.find(page.parentId ?? '') ? page.parentId : null;
+    const next = siblings[siblings.indexOf(page) + 1];
+    const [copy] = await this.createPages({ spaceId, parentId }, toCopies(this.state.pages, page, withSubpages));
+    if (copy && next) await this.movePages([copy.id], { spaceId, parentId }, next.id);
+    return copy;
+  };
+
+  addNotes = (notes: Note[], groups?: NoteGroup[]) => this.run(() => db.addNotes(notes, groups));
+
+  updateNotes = (notes: Patch<Note>[], groups?: Patch<NoteGroup>[]) => this.run(() => db.updateNotes(notes, groups));
+
+  /** Stores the text of a note, which was `base` before. Resolves to the note that has it, or nothing if that failed. */
+  saveNote = async (note: Note, base: string | null) => {
+    const stored = (await this.run(() => db.saveNote(note, base)))?.notes?.[0];
+    if (stored && stored.id !== note.id) {
+      this.notify('warning', 'This note was changed in another tab. Your version was kept as a new note.');
+    }
+    return stored;
+  };
+
+  removeNoteGroup = (id: string) => this.run(() => db.removeNoteGroup(id));
 
   restorePage = (id: string) => this.run(() => db.restorePage(id));
 
@@ -264,6 +315,24 @@ class Workspace {
     await db.writeBackupData(data, replace);
     await this.load();
     this.broadcast({ reload: true });
+  };
+
+  /** Adds a space with something to try for every feature, and opens it. */
+  addExampleSpace = async () => {
+    try {
+      // Loaded only when it is asked for, because few people need it more than once.
+      const [{ createExampleSpace }, { withNewIds }] = await Promise.all([
+        import('@utils/exampleSpace'),
+        import('@utils/backup'),
+      ]);
+      const data = withNewIds(await createExampleSpace());
+      await this.restoreBackup(data, false);
+      navigate(pageLink(data.pages[0].id));
+      this.notify('success', 'Example space added');
+    } catch (error) {
+      console.error(error);
+      this.notify('error', `Nothing was added. ${error instanceof Error ? error.message : ''}`.trim());
+    }
   };
 }
 

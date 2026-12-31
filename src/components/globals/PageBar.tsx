@@ -4,6 +4,7 @@ import StarBorderIcon from '@mui/icons-material/StarBorderRounded';
 
 import { useStore } from '@store';
 import { OpenPage } from '@store/reducer';
+import { useEditorView } from '@hooks/useEditorView';
 import { useFocusMode } from '@hooks/useFocusMode';
 import { pageUrl, spaceUrl } from '@hooks/useRoute';
 import { getTitle } from '@utils/index';
@@ -20,6 +21,7 @@ type Props = { page: OpenPage };
 export default function PageBar({ page }: Props) {
   const { spaces, pages, workspace } = useStore();
   const { isFocused, setIsFocused } = useFocusMode();
+  const { onClose } = useEditorView();
   const isReadable = !page.lock || !!page.isUnlocked;
 
   if (isFocused) {
@@ -89,7 +91,18 @@ export default function PageBar({ page }: Props) {
       )}
       {isReadable && <ViewMenu page={page} />}
       {isReadable && <ExportMenu page={page} />}
-      <PageMenu page={page} />
+      <PageMenu page={page} isOpen />
+      {onClose && (
+        <Button
+          variant="text"
+          size="small"
+          color="inherit"
+          title="Close this page, and keep the other one"
+          onClick={onClose}
+        >
+          Close
+        </Button>
+      )}
     </Stack>
   );
 }

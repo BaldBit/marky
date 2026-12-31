@@ -77,5 +77,13 @@ export const getChildren = <T extends Page>(pages: T[], spaceId: string) => {
   return children;
 };
 
+/** The picked pages in the order of the sidebar, without those that are inside another one, as they go along with it. */
+export const getTopmost = <T extends Page>(pages: T[], spaceId: string, ids: string[]): T[] => {
+  const children = getChildren(pages, spaceId);
+  const visit = (parentId: string | null): T[] =>
+    (children.get(parentId) ?? []).flatMap((page) => (ids.includes(page.id) ? [page] : visit(page.id)));
+  return visit(null);
+};
+
 export const countLivePages = (data: WorkspaceData, spaceId: string) =>
   getLivePages(data).filter((page) => page.spaceId === spaceId).length;

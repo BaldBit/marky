@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Box, Collapse, IconButton, Link, styled, useMediaQuery } from '@mui/material';
+import { Box, Checkbox, Collapse, IconButton, Link, Stack, styled, Typography, useMediaQuery } from '@mui/material';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import LockIcon from '@mui/icons-material/LockOutlined';
 
@@ -36,10 +36,16 @@ const getPlace = (row: Element, y: number): Place => {
   return ratio > 0.75 ? 'after' : 'inside';
 };
 
-type Props = { spaceId: string; currentPageId?: string };
+type Props = {
+  spaceId: string;
+  currentPageId?: string;
+  /** The pages that are picked, or null when pages open instead. */
+  selectedIds: string[] | null;
+  onSelect: (ids: string[]) => void;
+};
 
 /** Lists the pages of a space. Pages can be dragged between, or into, other pages. */
-export default function PageTree({ spaceId, currentPageId }: Props) {
+export default function PageTree({ spaceId, currentPageId, selectedIds, onSelect }: Props) {
   const { pages, workspace } = useStore();
   const [expandedIds, setExpandedIds] = useLocalStorage<string[]>(EXPANDED_PAGES_KEY, []);
   const [draggedId, setDraggedId] = useState<string | null>(null);
@@ -67,7 +73,7 @@ export default function PageTree({ spaceId, currentPageId }: Props) {
     if (!movedId || !canDrop(movedId, page)) return;
 
     if (place === 'inside') {
-      workspace.movePage(movedId, { spaceId, parentId: page.id }, null);
+      workspace.movePages([movedId], { spaceId, parentId: page.id }, null);
       setExpanded(page.id, true);
       return;
     }
@@ -76,13 +82,14 @@ export default function PageTree({ spaceId, currentPageId }: Props) {
     const others = siblings.filter((sibling) => sibling.id !== movedId);
     const before = place === 'before' ? page : others[others.indexOf(page) + 1];
     const parentId = page.parentId && pages.some((item) => item.id === page.parentId) ? page.parentId : null;
-    workspace.movePage(movedId, { spaceId, parentId }, before?.id ?? null);
+    workspace.movePages([movedId], { spaceId, parentId }, before?.id ?? null);
   };
 
   // The browser's own dragging needs a mouse. With a finger, a page is picked up by holding it.
   const nav = useRef<HTMLElement>(null);
-  const touch = useRef({ pages, canDrop, handleOnDrop });
-  touch.current = { pages, canDrop, handleOnDrop };
+  const isSelecting = !!selectedIds;
+  const touch = useRef({ pages, canDrop, handleOnDrop, isSelecting });
+  touch.current = { pages, canDrop, handleOnDrop, isSelecting };
 
   useEffect(() => {
     const list = nav.current!;
@@ -101,7 +108,8 @@ export default function PageTree({ spaceId, currentPageId }: Props) {
     const handleStart = (event: TouchEvent) => {
       stop();
       const row = (event.target as Element).closest<HTMLElement>('[data-page-id]');
-      if (event.touches.length > 1 || !row || (event.target as Element).closest('button')) return;
+      if (touch.current.isSelecting || event.touches.length > 1 || !row || (event.target as Element).closest('button'))
+        return;
 
       start = { x: event.touches[0].clientX, y: event.touches[0].clientY };
       hold = setTimeout(() => {
@@ -176,7 +184,7 @@ export default function PageTree({ spaceId, currentPageId }: Props) {
                 data-page-id={page.id}
                 data-glide
                 // Some phones have a dragging of their own, which would get in the way.
-                draggable={hasMouse}
+                draggable={hasMouse && !isSelecting}
                 isCurrent={page.id === currentPageId}
                 dropPlace={dropTarget?.id === page.id ? dropTarget.place : undefined}
                 sx={{ pl: `${depth * INDENT + 4}px`, opacity: page.id === draggedId ? 0.4 : 1 }}
@@ -212,26 +220,56 @@ export default function PageTree({ spaceId, currentPageId }: Props) {
                 >
                   <ChevronRightIcon fontSize="small" sx={turn(isExpanded ? 90 : 0)} />
                 </IconButton>
-                <Link
-                  href={pageUrl(page.id)}
-                  draggable={false}
-                  color="inherit"
-                  underline="none"
-                  noWrap
-                  title={getTitle(page)}
-                  aria-current={page.id === currentPageId ? 'page' : undefined}
-                  sx={{ flexGrow: 1, py: 0.75, font: 'inherit', fontWeight: 600 }}
-                >
-                  <PageIcon icon={page.icon} />
-                  {getTitle(page)}
-                </Link>
+                {selectedIds && (
+                  <Stack
+                    component="label"
+                    direction="row"
+                    alignItems="center"
+                    flexGrow={1}
+                    minWidth={0}
+                    sx={{ cursor: 'pointer', '@media (pointer: coarse)': { minHeight: 44 } }}
+                  >
+                    <Checkbox
+                      size="small"
+                      color="default"
+                      checked={selectedIds.includes(page.id)}
+                      onChange={(event) =>
+                        onSelect(
+                          event.target.checked
+                            ? [...selectedIds, page.id]
+                            : selectedIds.filter((selectedId) => selectedId !== page.id)
+                        )
+                      }
+                      sx={{ p: 0.5, color: 'inherit', '&.Mui-checked': { color: 'inherit' } }}
+                    />
+                    <Typography component="span" noWrap sx={{ font: 'inherit', fontWeight: 600 }}>
+                      <PageIcon icon={page.icon} />
+                      {getTitle(page)}
+                    </Typography>
+                  </Stack>
+                )}
+                {!isSelecting && (
+                  <Link
+                    href={pageUrl(page.id)}
+                    draggable={false}
+                    color="inherit"
+                    underline="none"
+                    noWrap
+                    title={getTitle(page)}
+                    aria-current={page.id === currentPageId ? 'page' : undefined}
+                    sx={{ flexGrow: 1, py: 0.75, font: 'inherit', fontWeight: 600 }}
+                  >
+                    <PageIcon icon={page.icon} />
+                    {getTitle(page)}
+                  </Link>
+                )}
                 {page.lock && (
                   <LockIcon
                     titleAccess={page.isUnlocked ? 'Unlocked for now' : 'Locked'}
                     sx={{ fontSize: 16, opacity: 0.8 }}
                   />
                 )}
-                <PageMenu page={page} />
+                {!isSelecting && <PageMenu page={page} />}
               </Row>
               {hasChildren && (
                 <Collapse in={isExpanded} unmountOnExit>

@@ -90,15 +90,62 @@ export type NewPage = {
   icon?: string;
   cover?: string;
   status?: string;
+  lock?: PageLock;
   /** Set for a page that existed before it was imported. */
   createdAt?: number;
 };
 
+/** Something short, that is not worth a page. It has a place on the canvas of its space. */
+export type Note = {
+  id: string;
+  spaceId: string;
+  /** A group that no longer exists counts as none. */
+  groupId: string | null;
+  content: string;
+  /** The name of a color. */
+  color?: string;
+  isPinned?: boolean;
+  x: number;
+  y: number;
+  width: number;
+  /** The least height. A note grows with its text. */
+  height?: number;
+  /** When it was last moved, which puts it above the others. */
+  raisedAt: number;
+  createdAt: number;
+  updatedAt: number;
+  deletedAt?: number;
+};
+
+/** A named area of the canvas. The notes in it move along with it. */
+export type NoteGroup = {
+  id: string;
+  spaceId: string;
+  name: string;
+  color?: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+/** Changes to some fields of a record. */
+export type Patch<T extends { id: string }> = Pick<T, 'id'> & Partial<T>;
+
 export type PageLocation = { spaceId: string; parentId: string | null };
 
 /** The records an operation wrote or removed, to be applied to the state of every open tab. */
-export type Change = { spaces?: Space[]; pages?: Page[]; removedIds?: string[] };
+export type Change = {
+  spaces?: Space[];
+  pages?: Page[];
+  notes?: Note[];
+  noteGroups?: NoteGroup[];
+  removedIds?: string[];
+};
 
 export type WorkspaceData = { spaces: Space[]; pages: Page[] };
 
-export type BackupData = WorkspaceData & { originals: Original[]; images: StoredImage[]; versions: PageVersion[] };
+export type NotesData = { notes: Note[]; noteGroups: NoteGroup[] };
+
+export type BackupData = WorkspaceData &
+  NotesData & { originals: Original[]; images: StoredImage[]; versions: PageVersion[] };

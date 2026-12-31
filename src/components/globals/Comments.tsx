@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, GlobalStyles, Stack, TextField, Typography } from '@mui/material';
 import CommentIcon from '@mui/icons-material/ChatBubbleOutlineRounded';
 import uuid from 'short-uuid';
@@ -18,17 +18,21 @@ import SidePanel from './SidePanel';
 /** Waits for the editor to show what was typed. */
 const FIND_DELAY = 150;
 
-const findContent = () => document.querySelector<HTMLElement>('.marky-content');
-
 /** Newer than what TypeScript knows. */
 const { CSS: css, Highlight } = window as unknown as {
   CSS: { highlights?: Map<string, unknown> };
   Highlight: new (...ranges: Range[]) => unknown;
 };
 
+/** What each open page has marked. */
+const marked = new Map<string, Map<object, Range[]>>();
+
 /** Marks text without touching the document. Browsers that cannot do it only miss the color. */
-const highlight = (name: string, ranges: Range[]) => {
-  if (ranges.length) css.highlights?.set(name, new Highlight(...ranges));
+const highlight = (name: string, owner: object, ranges: Range[]) => {
+  const byOwner = marked.get(name) ?? new Map<object, Range[]>();
+  marked.set(name, byOwner.set(owner, ranges));
+  const all = [...byOwner.values()].flat();
+  if (all.length) css.highlights?.set(name, new Highlight(...all));
   else css.highlights?.delete(name);
 };
 
@@ -42,7 +46,8 @@ type Props = { page: OpenPage };
 /** Notes about a page, beside its text. They are not part of the text, so exports leave them out. */
 export default function Comments({ page }: Props) {
   const { workspace } = useStore();
-  const { isMarkdown, hasComments, setHasComments, setOpenComments } = useEditorView();
+  const { root, isMarkdown, hasComments, setHasComments, setOpenComments } = useEditorView();
+  const findContent = useCallback(() => root.current?.querySelector<HTMLElement>('.marky-content') ?? null, [root]);
   const { isFocused } = useFocusMode();
   const comments = useMemo(() => page.comments ?? [], [page.comments]);
   const [ranges, setRanges] = useState(new Map<string, Range>());
@@ -76,7 +81,7 @@ export default function Comments({ page }: Props) {
       clearTimeout(timeout);
       observer.disconnect();
     };
-  }, [comments, page.loads, isMarkdown]);
+  }, [comments, page.loads, isMarkdown, findContent]);
 
   // One goes with its words. It is kept, so that it is back when they are, as after an undo or from the history.
   const present = comments.filter(({ id, quote }) => !quote || ranges.has(id));
@@ -91,16 +96,17 @@ export default function Comments({ page }: Props) {
     const active = open.some(({ id }) => id === activeId) ? ranges.get(activeId!) : undefined;
     highlight(
       'comments',
+      root,
       open.flatMap(({ id }) => ranges.get(id) ?? [])
     );
-    highlight('active-comment', active ? [active] : []);
-  }, [comments, ranges, activeId]);
+    highlight('active-comment', root, active ? [active] : []);
+  }, [comments, ranges, activeId, root]);
   useEffect(
     () => () => {
-      highlight('comments', []);
-      highlight('active-comment', []);
+      highlight('comments', root, []);
+      highlight('active-comment', root, []);
     },
-    []
+    [root]
   );
 
   // Offers to comment on what is selected.
@@ -131,7 +137,7 @@ export default function Comments({ page }: Props) {
       document.removeEventListener('scroll', handleScroll, true);
       setSelection(null);
     };
-  }, [isMarkdown]);
+  }, [isMarkdown, findContent]);
 
   // A click on marked text shows its comment.
   const list = useRef<HTMLDivElement>(null);
@@ -139,7 +145,7 @@ export default function Comments({ page }: Props) {
   latest.current = { ranges, comments };
   useEffect(() => {
     const handleClick = (event: MouseEvent) => {
-      if (!(event.target as Element).closest?.('.marky-content') || !window.getSelection()?.isCollapsed) return;
+      if (!findContent()?.contains(event.target as Element) || !window.getSelection()?.isCollapsed) return;
       const clicked = latest.current.comments.find(
         ({ id, isResolved }) =>
           !isResolved &&
@@ -153,7 +159,7 @@ export default function Comments({ page }: Props) {
     };
     document.addEventListener('click', handleClick);
     return () => document.removeEventListener('click', handleClick);
-  }, [setHasComments]);
+  }, [setHasComments, findContent]);
 
   const handleOnStart = () => {
     const content = findContent();

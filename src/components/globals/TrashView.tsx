@@ -2,16 +2,18 @@ import { useState } from 'react';
 import { Box, Button, List, ListItem, ListItemText, Stack, Typography } from '@mui/material';
 
 import { useStore } from '@store';
-import { navigate, pageUrl, spaceUrl } from '@hooks/useRoute';
+import { navigate, noteUrl, pageUrl, spaceUrl } from '@hooks/useRoute';
 import { count, getTitle } from '@utils/index';
+import { getNoteTitle } from '@utils/noteBoard';
 import { getDescendants } from '@utils/pageTree';
 import { readingColumn } from '@ui/theme';
+import EmptyState from '@ui/EmptyState';
 import ConfirmDialog from '@ui/ConfirmDialog';
 
 type Item = { id: string; name: string; detail: string; deletedAt: number; onRestore: () => void };
 
 export default function TrashView() {
-  const { spaces, pages, workspace } = useStore();
+  const { spaces, pages, notes, workspace } = useStore();
   const [purging, setPurging] = useState<Item[] | null>(null);
 
   const items: Item[] = [
@@ -19,9 +21,24 @@ export default function TrashView() {
       id,
       name,
       deletedAt,
-      detail: `Space with ${count(pages.filter((page) => page.spaceId === id).length, 'page')}`,
+      detail: [
+        `Space with ${count(pages.filter((page) => page.spaceId === id).length, 'page')}`,
+        ...(notes.some((note) => note.spaceId === id)
+          ? [`and ${count(notes.filter((note) => note.spaceId === id).length, 'note')}`]
+          : []),
+      ].join(' '),
       onRestore: async () => (await workspace.restoreSpace(id)) && navigate(spaceUrl(id)),
     })),
+    ...notes
+      .filter((note) => spaces.some((space) => space.id === note.spaceId && !space.deletedAt))
+      .map((note) => ({
+        id: note.id,
+        name: getNoteTitle(note),
+        deletedAt: note.deletedAt,
+        detail: `Note in ${spaces.find((space) => space.id === note.spaceId)?.name}`,
+        onRestore: async () =>
+          (await workspace.updateNotes([{ id: note.id, deletedAt: undefined }])) && navigate(noteUrl(note.id)),
+      })),
     ...pages
       // The pages of a trashed space come back with it.
       .filter((page) => spaces.some((space) => space.id === page.spaceId && !space.deletedAt))
@@ -51,7 +68,11 @@ export default function TrashView() {
           Empty trash
         </Button>
       </Stack>
-      {!items.length && <Typography mt={3}>The trash is empty.</Typography>}
+      {!items.length && (
+        <EmptyState drawing="trash" title="The trash is empty">
+          What you delete waits here, so that you can bring it back.
+        </EmptyState>
+      )}
       <List>
         {items.map((item) => (
           <ListItem key={item.id} divider disableGutters sx={{ gap: 1, flexWrap: { xs: 'wrap', sm: 'nowrap' } }}>

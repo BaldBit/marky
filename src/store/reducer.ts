@@ -1,4 +1,4 @@
-import { Change, Comment, Page, Space, WorkspaceData } from '@type/workspace.types';
+import { Change, Comment, Note, NoteGroup, NotesData, Page, Space, WorkspaceData } from '@type/workspace.types';
 
 /** What is stored for a page whose title or content may have unsaved changes. */
 export type OpenPage = Page & {
@@ -15,12 +15,14 @@ export type State = {
   status: 'loading' | 'ready' | 'failed';
   spaces: Space[];
   pages: OpenPage[];
+  notes: Note[];
+  noteGroups: NoteGroup[];
   isSaveFailing: boolean;
   notice: Notice | null;
 };
 
 export type Action =
-  | { type: 'LOADED'; data: WorkspaceData }
+  | { type: 'LOADED'; data: WorkspaceData & NotesData }
   | { type: 'LOAD_FAILED' }
   | { type: 'APPLIED'; change: Change }
   | { type: 'EDITED'; id: string; changes: { title?: string; content?: string; comments?: Comment[] } }
@@ -36,6 +38,8 @@ export const initialState: State = {
   status: 'loading',
   spaces: [],
   pages: [],
+  notes: [],
+  noteGroups: [],
   isSaveFailing: false,
   notice: null,
 };
@@ -76,13 +80,18 @@ const upsert = <T extends { id: string }>(items: T[], changed: T[]) => {
   return [...byId.values()];
 };
 
-const apply = (state: State, { spaces = [], pages = [], removedIds = [] }: Change): State => {
+const apply = (
+  state: State,
+  { spaces = [], pages = [], notes = [], noteGroups = [], removedIds = [] }: Change
+): State => {
   const removed = new Set(removedIds);
   const current = new Map(state.pages.map((page) => [page.id, page]));
 
   return {
     ...state,
     spaces: upsert(state.spaces, spaces).filter((space) => !removed.has(space.id)),
+    notes: upsert(state.notes, notes).filter((note) => !removed.has(note.id)),
+    noteGroups: upsert(state.noteGroups, noteGroups).filter((group) => !removed.has(group.id)),
     pages: upsert(
       state.pages,
       pages.map((page) => merge(current.get(page.id), page))
@@ -95,11 +104,13 @@ const apply = (state: State, { spaces = [], pages = [], removedIds = [] }: Chang
 const reducer = (state: State, action: Action): State => {
   switch (action.type) {
     case 'LOADED': {
-      const { spaces, pages } = action.data;
-      const ids = new Set([...spaces, ...pages].map((item) => item.id));
-      const removedIds = [...state.spaces, ...state.pages].map((item) => item.id).filter((id) => !ids.has(id));
+      const { spaces, pages, notes, noteGroups } = action.data;
+      const ids = new Set([...spaces, ...pages, ...notes, ...noteGroups].map((item) => item.id));
+      const removedIds = [...state.spaces, ...state.pages, ...state.notes, ...state.noteGroups]
+        .map((item) => item.id)
+        .filter((id) => !ids.has(id));
 
-      return { ...apply(state, { spaces, pages, removedIds }), status: 'ready' };
+      return { ...apply(state, { spaces, pages, notes, noteGroups, removedIds }), status: 'ready' };
     }
     case 'LOAD_FAILED':
       return { ...state, status: 'failed' };

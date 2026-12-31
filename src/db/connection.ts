@@ -1,6 +1,6 @@
 import { DBSchema, IDBPDatabase, IDBPTransaction, openDB } from 'idb';
 
-import { Original, Page, PageVersion, Space, StoredImage } from '@type/workspace.types';
+import { Note, NoteGroup, Original, Page, PageVersion, Space, StoredImage } from '@type/workspace.types';
 
 interface Schema extends DBSchema {
   spaces: { key: string; value: Space };
@@ -10,10 +10,12 @@ interface Schema extends DBSchema {
   images: { key: string; value: StoredImage };
   /** Sorted by page and then by time. */
   versions: { key: [pageId: string, createdAt: number]; value: PageVersion };
+  notes: { key: string; value: Note };
+  noteGroups: { key: string; value: NoteGroup };
   meta: { key: string; value: unknown };
 }
 
-const STORES = ['spaces', 'pages', 'originals', 'images', 'versions', 'meta'] as const;
+const STORES = ['spaces', 'pages', 'originals', 'images', 'versions', 'notes', 'noteGroups', 'meta'] as const;
 
 export type Transaction<Mode extends 'readonly' | 'readwrite'> = IDBPTransaction<
   Schema,
@@ -24,7 +26,7 @@ export type Transaction<Mode extends 'readonly' | 'readwrite'> = IDBPTransaction
 let connection: Promise<IDBPDatabase<Schema>> | undefined;
 
 const connect = () => {
-  connection ??= openDB<Schema>('marky', 3, {
+  connection ??= openDB<Schema>('marky', 4, {
     upgrade(db, oldVersion) {
       if (oldVersion < 1) {
         db.createObjectStore('spaces', { keyPath: 'id' });
@@ -34,6 +36,10 @@ const connect = () => {
       }
       if (oldVersion < 2) db.createObjectStore('images', { keyPath: 'id' });
       if (oldVersion < 3) db.createObjectStore('versions', { keyPath: ['pageId', 'createdAt'] });
+      if (oldVersion < 4) {
+        db.createObjectStore('notes', { keyPath: 'id' });
+        db.createObjectStore('noteGroups', { keyPath: 'id' });
+      }
     },
     // Lets a tab with a newer version of the app upgrade the database.
     blocking: (_, __, event) => {

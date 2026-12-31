@@ -34,12 +34,12 @@ import {
 } from '@mdxeditor/editor';
 
 import { useStore } from '@store';
-import { Page } from '@type/workspace.types';
 import { DIAGRAM_LANGUAGE } from '@utils/diagrams';
 import { getImagePreview, storeImageFile } from '@utils/images';
 import { count } from '@utils/index';
 import { EASE_OUT } from '@utils/motion';
 import { convertCopiedHtml, hasText } from '@utils/richPaste';
+import { PAGE_LIST_LANGUAGE } from '@utils/pageLists';
 import { prepareSections } from '@utils/sections';
 
 import { documentStyles, readingColumn } from '@ui/theme';
@@ -47,10 +47,12 @@ import { codeMirrorTheme } from '@ui/theme/codeMirror';
 
 import { blockHandlePlugin } from './BlockHandle';
 import DiagramEditor from './DiagramEditor';
+import { editorCommandsPlugin } from './EditorCommands';
 import EditorToolbar from './EditorToolbar';
 import { insertMenuPlugin } from './InsertMenu';
 import { listItemPlugin } from './ListItemPlugin';
 import { notePlugin } from './NotePlugin';
+import PageListEditor from './PageListEditor';
 import { pageLinkPlugin } from './PageLinkMenu';
 import { sectionPlugin } from './SectionPlugin';
 
@@ -66,6 +68,7 @@ const codeBlockLanguages = {
   js: 'JavaScript',
   json: 'JSON',
   [DIAGRAM_LANGUAGE]: 'Diagram',
+  [PAGE_LIST_LANGUAGE]: 'Page list',
   python: 'Python',
   ts: 'TypeScript',
 };
@@ -93,7 +96,14 @@ GenericHTMLNode.prototype.createDOM = function createDOM() {
     : createElement.call(this);
 };
 
-type Props = { page: Page; autoFocus: boolean };
+type Props = {
+  content: string;
+  autoFocus: boolean;
+  spaceId: string;
+  /** Left out for a note, which has fewer tools, and is as high as its text. */
+  pageId?: string;
+  onChange: (content: string) => void;
+};
 
 /**
  * Markdown Editor component.
@@ -102,7 +112,7 @@ type Props = { page: Page; autoFocus: boolean };
  * The editor only reads its markdown when it mounts, so its key has to change with the page, and when the content
  * changes from outside. That also gives each page its own undo history.
  */
-export default function MDEditor({ page, autoFocus }: Props) {
+export default function MDEditor({ content, autoFocus, spaceId, pageId, onChange }: Props) {
   const { workspace } = useStore();
   const { palette } = useTheme();
   // The editor reports a change when it reformats the markdown it loads. Only changes that follow
@@ -112,6 +122,10 @@ export default function MDEditor({ page, autoFocus }: Props) {
     hasInput.current = true;
   };
   const editor = useRef<MDXEditorMethods>(null);
+  // The editor keeps the function that it was given first.
+  const latestOnChange = useRef(onChange);
+  latestOnChange.current = onChange;
+  const isNote = !pageId;
 
   /** Converts copied web pages and documents. Other content is left to the editor. */
   const handlePaste = async (event: ClipboardEvent) => {
@@ -161,6 +175,7 @@ export default function MDEditor({ page, autoFocus }: Props) {
 
   return (
     <MDContainer
+      data-note={isNote || undefined}
       onPointerDownCapture={handleInput}
       onKeyDownCapture={handleInput}
       onBeforeInputCapture={handleInput}
@@ -172,11 +187,11 @@ export default function MDEditor({ page, autoFocus }: Props) {
         ref={editor}
         className={`marky-editor ${palette.mode === 'dark' ? 'dark-theme' : ''}`}
         contentEditableClassName="marky-content"
-        markdown={prepareSections(page.content)}
+        markdown={prepareSections(content)}
         autoFocus={autoFocus}
         placeholder="Write, or type / to insert a heading, table, note…"
-        onChange={(content) => {
-          if (hasInput.current) workspace.editPage(page.id, { content });
+        onChange={(changed) => {
+          if (hasInput.current) latestOnChange.current(changed);
         }}
         plugins={[
           headingsPlugin(),
@@ -189,9 +204,10 @@ export default function MDEditor({ page, autoFocus }: Props) {
           listItemPlugin(),
           notePlugin(),
           sectionPlugin(),
-          blockHandlePlugin(),
-          insertMenuPlugin(),
-          pageLinkPlugin({ page }),
+          // A note is in a dialog, where the search does not open, and it has no margin for the handles.
+          ...(isNote ? [] : [blockHandlePlugin(), editorCommandsPlugin({ onInput: handleInput })]),
+          insertMenuPlugin({ isNote }),
+          pageLinkPlugin({ spaceId, pageId }),
           tablePlugin(),
           lineBreakPlugin(),
           markdownShortcutPlugin(),
@@ -201,24 +217,34 @@ export default function MDEditor({ page, autoFocus }: Props) {
             codeBlockEditorDescriptors: [
               { priority: -1, match: () => true, Editor: CodeMirrorEditor },
               { priority: 1, match: (language) => language === DIAGRAM_LANGUAGE, Editor: DiagramEditor },
+              { priority: 1, match: (language) => language === PAGE_LIST_LANGUAGE, Editor: PageListEditor },
             ],
           }),
           codeMirrorPlugin({ codeBlockLanguages, codeMirrorExtensions: codeMirrorTheme }),
           diffSourcePlugin({ viewMode: 'rich-text', codeMirrorExtensions: codeMirrorTheme }),
           toolbarPlugin({
-            toolbarContents: () => (
-              <EditorToolbar>
-                <UndoRedo />
-                <BlockTypeSelect />
-                <BoldItalicUnderlineToggles />
-                <ListsToggle />
-                <CreateLink />
-                <InsertImage />
-                <InsertTable />
-                <InsertThematicBreak />
-                <InsertCodeBlock />
-              </EditorToolbar>
-            ),
+            toolbarContents: () =>
+              isNote ? (
+                <>
+                  <UndoRedo />
+                  <BoldItalicUnderlineToggles />
+                  <ListsToggle />
+                  <CreateLink />
+                  <InsertImage />
+                </>
+              ) : (
+                <EditorToolbar>
+                  <UndoRedo />
+                  <BlockTypeSelect />
+                  <BoldItalicUnderlineToggles />
+                  <ListsToggle />
+                  <CreateLink />
+                  <InsertImage />
+                  <InsertTable />
+                  <InsertThematicBreak />
+                  <InsertCodeBlock />
+                </EditorToolbar>
+              ),
           }),
         ]}
       />
@@ -303,6 +329,10 @@ const MDContainer = styled('div')(({ theme }) => ({
       // Keeps the language menu, which is over the code, off the first line.
       [theme.breakpoints.down('sm')]: { paddingTop: 48 },
     },
+  },
+  '&[data-note]': {
+    '.mdxeditor-toolbar': { padding: '4px 16px', borderTop: 0, background: 'var(--note-paper)' },
+    '.marky-content': { minHeight: 180, padding: '16px 24px 24px' },
   },
   '.mdxeditor-source-editor, .mdxeditor-diff-editor': {
     minHeight: '60vh',

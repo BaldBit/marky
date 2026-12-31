@@ -39,6 +39,25 @@ const data: BackupData = {
       isTemplate: true,
     },
   ],
+  notes: [
+    {
+      id: 'n',
+      spaceId: 's',
+      groupId: 'g',
+      content: '[a](#/page/a)',
+      color: 'blue',
+      isPinned: true,
+      x: -5,
+      y: 1.5,
+      width: 240,
+      height: 90,
+      raisedAt: 1,
+      createdAt: 1,
+      updatedAt: 1,
+      deletedAt: undefined,
+    },
+  ],
+  noteGroups: [{ id: 'g', spaceId: 's', name: 'G', color: undefined, x: 0, y: 0, width: 300, height: 200 }],
   originals: [{ pageId: 'a', content: '<p>a</p>' }],
   images: [{ id: 'i', name: 'x.png', type: 'image/png', data: new Uint8Array([1, 2, 3]), createdAt: 1 }],
   versions: [{ pageId: 'b', createdAt: 1, takenAt: 2, title: 'old', content: '[a](#/page/a)' }],
@@ -77,10 +96,10 @@ test('restores what was backed up', () => {
 });
 
 test('restores a backup from before there were images', () => {
-  const { images: _images, versions: _versions, ...old } = data;
+  const { images: _images, versions: _versions, notes: _notes, noteGroups: _groups, ...old } = data;
   const file = zipSync({ 'backup.json': strToU8(JSON.stringify({ format: 'marky-backup', version: 1, ...old })) });
 
-  expect(parseBackup(file)).toEqual({ ...data, images: [], versions: [] });
+  expect(parseBackup(file)).toEqual({ ...data, images: [], versions: [], notes: [], noteGroups: [] });
 });
 
 test('gives a restored copy new ids and keeps its links working', () => {
@@ -88,6 +107,12 @@ test('gives a restored copy new ids and keeps its links working', () => {
 
   expect(copy.pages[0].id).not.toBe('a');
   expect(copy.pages[1].parentId).toBe(copy.pages[0].id);
+  expect(copy.notes[0]).toMatchObject({
+    spaceId: copy.spaces[0].id,
+    groupId: copy.noteGroups[0].id,
+    content: `[a](#/page/${copy.pages[0].id})`,
+  });
+  expect(copy.notes[0].id).not.toBe('n');
   expect(copy.pages[1].content).toBe(`[a](#/page/${copy.pages[0].id})`);
   expect(copy.originals[0].pageId).toBe(copy.pages[0].id);
   expect(copy.versions[0]).toMatchObject({ pageId: copy.pages[1].id, content: copy.pages[1].content });
@@ -239,6 +264,8 @@ test('a backup keeps the look, status, comments and lock of pages', async () => 
       { ...page('p'), icon: '🚀', cover: 'teal', status: 'A', comments: [comment] },
       { ...page('l'), lock: { salt: 's', iterations: 5, iv: 'i', data: 'd', imageIds: ['x'] } },
     ],
+    notes: [],
+    noteGroups: [],
     originals: [],
     images: [],
     versions: [],

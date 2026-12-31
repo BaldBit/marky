@@ -6,7 +6,7 @@ import SystemIcon from '@mui/icons-material/Contrast';
 import { ColorMode } from '@hooks/useColorMode';
 import { tint } from '@ui/theme';
 
-const modes = [
+export const COLOR_MODES = [
   { value: 'light', label: 'Light', Icon: LightModeIcon },
   { value: 'system', label: 'Same as device', Icon: SystemIcon },
   { value: 'dark', label: 'Dark', Icon: DarkModeIcon },
@@ -37,7 +37,7 @@ export default function ColorModeSwitch({ colorMode, onColorModeChange }: ColorM
         },
       }}
     >
-      {modes.map(({ value, label, Icon }) => (
+      {COLOR_MODES.map(({ value, label, Icon }) => (
         <ToggleButton key={value} value={value}>
           <Icon sx={{ fontSize: 18, mr: 0.75 }} /> {label}
         </ToggleButton>

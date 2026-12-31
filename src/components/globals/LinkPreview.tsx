@@ -4,6 +4,7 @@ import { Box, Paper, Popper, Typography } from '@mui/material';
 import { useStore } from '@store';
 import { getTitle } from '@utils/index';
 import { findPageIds } from '@utils/links';
+import { writeOutLists } from '@utils/pageLists';
 import { getPath, isLive } from '@utils/pageTree';
 import MarkdownPreview from '@ui/MarkdownPreview';
 import PageIcon from '@ui/PageIcon';
@@ -100,7 +101,7 @@ export default function LinkPreview() {
           </Typography>
         ) : (
           <Box sx={{ pointerEvents: 'none' }}>
-            <MarkdownPreview markdown={getStart(page.content)} fontSize="0.9375rem" />
+            <MarkdownPreview markdown={getStart(writeOutLists(page.content, page, data))} fontSize="0.9375rem" />
           </Box>
         )}
       </Paper>

@@ -22,6 +22,7 @@ import InfoIcon from '@mui/icons-material/InfoOutlined';
 import LineIcon from '@mui/icons-material/HorizontalRuleRounded';
 import LinkIcon from '@mui/icons-material/LinkRounded';
 import NumbersIcon from '@mui/icons-material/FormatListNumberedRounded';
+import PageListIcon from '@mui/icons-material/FolderCopyOutlined';
 import QuoteIcon from '@mui/icons-material/FormatQuoteRounded';
 import SectionIcon from '@mui/icons-material/ExpandCircleDownOutlined';
 import TableIcon from '@mui/icons-material/TableChartOutlined';
@@ -35,6 +36,7 @@ import { $createTextNode, TextNode } from 'lexical';
 
 import { useTemplates } from '@hooks/useTemplates';
 import { DIAGRAM_LANGUAGE, SAMPLE_DIAGRAM } from '@utils/diagrams';
+import { PAGE_LIST_LANGUAGE } from '@utils/pageLists';
 import { prepareSections } from '@utils/sections';
 import { getDay, toDueMark } from '@utils/tasks';
 
@@ -48,7 +50,11 @@ const findTrigger = (text: string) => {
   return match && { leadOffset: match.index + match[1].length, matchingString: match[3], replaceableString: match[2] };
 };
 
-type Choice = {
+export type Choice = {
+  /** Whether it changes the selected text. Others are put after it. */
+  isFormat?: boolean;
+  /** Whether it goes in the text, and not on a line of its own. */
+  isInline?: boolean;
   title: string;
   detail?: string;
   /** Other words that find it. */
@@ -73,9 +79,8 @@ const $insertDue = (typed: TextNode | null, fromNow: number) => {
   text.selectEnd();
 };
 
-/** A menu that opens after "/" is typed, and puts something in the page. */
-function InsertMenu() {
-  const [query, setQuery] = useState<string | null>(null);
+/** Everything that can be put in a page. */
+export const useInsertChoices = (): Choice[] => {
   const templates = useTemplates();
   const convertTo = usePublisher(convertSelectionToNode$);
   const applyList = usePublisher(applyListType$);
@@ -85,16 +90,32 @@ function InsertMenu() {
   const insertMarkdown = usePublisher(insertMarkdown$);
   const openImageDialog = usePublisher(openNewImageDialog$);
 
-  const options = useMemo(() => {
-    if (query === null) return [];
-
-    const choices: Choice[] = [
-      { title: 'Heading 1', words: 'title h1', Icon: TitleIcon, run: () => convertTo(() => $createHeadingNode('h1')) },
-      { title: 'Heading 2', words: 'title h2', Icon: TitleIcon, run: () => convertTo(() => $createHeadingNode('h2')) },
-      { title: 'Heading 3', words: 'title h3', Icon: TitleIcon, run: () => convertTo(() => $createHeadingNode('h3')) },
-      { title: 'Bulleted list', Icon: BulletsIcon, run: () => applyList('bullet') },
-      { title: 'Numbered list', Icon: NumbersIcon, run: () => applyList('number') },
-      { title: 'Task list', words: 'todo checkbox', Icon: TasksIcon, run: () => applyList('check') },
+  return useMemo(
+    () => [
+      {
+        title: 'Heading 1',
+        isFormat: true,
+        words: 'title h1',
+        Icon: TitleIcon,
+        run: () => convertTo(() => $createHeadingNode('h1')),
+      },
+      {
+        title: 'Heading 2',
+        isFormat: true,
+        words: 'title h2',
+        Icon: TitleIcon,
+        run: () => convertTo(() => $createHeadingNode('h2')),
+      },
+      {
+        title: 'Heading 3',
+        isFormat: true,
+        words: 'title h3',
+        Icon: TitleIcon,
+        run: () => convertTo(() => $createHeadingNode('h3')),
+      },
+      { title: 'Bulleted list', isFormat: true, Icon: BulletsIcon, run: () => applyList('bullet') },
+      { title: 'Numbered list', isFormat: true, Icon: NumbersIcon, run: () => applyList('number') },
+      { title: 'Task list', isFormat: true, words: 'todo checkbox', Icon: TasksIcon, run: () => applyList('check') },
       ...[
         { title: 'Due today', fromNow: 0 },
         { title: 'Due tomorrow', fromNow: 1 },
@@ -102,6 +123,7 @@ function InsertMenu() {
       ].map(({ title, fromNow }) => ({
         title,
         detail: 'For a task',
+        isInline: true,
         words: 'date deadline',
         Icon: CalendarIcon,
         $change: (typed: TextNode | null) => $insertDue(typed, fromNow),
@@ -120,7 +142,15 @@ function InsertMenu() {
         run: () => insertCode({ language: DIAGRAM_LANGUAGE, code: SAMPLE_DIAGRAM }),
       },
       {
+        title: 'Page list',
+        detail: 'Updates itself',
+        words: 'index contents children tag status recent',
+        Icon: PageListIcon,
+        run: () => insertCode({ language: PAGE_LIST_LANGUAGE, code: '' }),
+      },
+      {
         title: 'Link to a page',
+        isInline: true,
         Icon: LinkIcon,
         // Opens the menu that lists the pages.
         $change: (typed) => {
@@ -129,7 +159,7 @@ function InsertMenu() {
           text.selectEnd();
         },
       },
-      { title: 'Quote', Icon: QuoteIcon, run: () => convertTo(() => $createQuoteNode()) },
+      { title: 'Quote', isFormat: true, Icon: QuoteIcon, run: () => convertTo(() => $createQuoteNode()) },
       { title: 'Code', words: 'block', Icon: CodeIcon, run: () => insertCode({ language: 'txt' }) },
       { title: 'Line', words: 'divider rule', Icon: LineIcon, run: () => insertLine() },
       ...templates.map(({ label, create }) => ({
@@ -138,7 +168,20 @@ function InsertMenu() {
         Icon: TemplateIcon,
         run: () => insertMarkdown(prepareSections(create().content)),
       })),
-    ];
+    ],
+    [templates, convertTo, applyList, insertTable, openImageDialog, insertCode, insertLine, insertMarkdown]
+  );
+};
+
+/** A menu that opens after "/" is typed, and puts something in the page. */
+function InsertMenu({ isNote }: { isNote: boolean }) {
+  const [query, setQuery] = useState<string | null>(null);
+  const all = useInsertChoices();
+  // A page list is about the page that it is in.
+  const choices = useMemo(() => (isNote ? all.filter(({ title }) => title !== 'Page list') : all), [all, isNote]);
+
+  const options = useMemo(() => {
+    if (query === null) return [];
 
     const search = query.trim().toLowerCase();
     return choices
@@ -149,7 +192,7 @@ function InsertMenu() {
         option.key = `${index}-${choice.title}`;
         return option;
       });
-  }, [query, templates, convertTo, applyList, insertTable, openImageDialog, insertCode, insertLine, insertMarkdown]);
+  }, [query, choices]);
 
   const handleOnSelect = ({ choice }: InsertOption, typed: TextNode | null, closeMenu: () => void) => {
     choice.$change?.(typed);
@@ -170,6 +213,6 @@ function InsertMenu() {
   );
 }
 
-export const insertMenuPlugin = realmPlugin({
-  init: (realm) => realm.pub(addComposerChild$, InsertMenu),
+export const insertMenuPlugin = realmPlugin<{ isNote: boolean }>({
+  init: (realm, params) => realm.pub(addComposerChild$, () => <InsertMenu {...params!} />),
 });

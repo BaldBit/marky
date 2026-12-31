@@ -5,7 +5,11 @@ export const EXPANDED_PAGES_KEY = 'expandedPages';
 export const PAGE_PANELS_KEY = 'pagePanels';
 export const RECENT_PAGES_KEY = 'recentPages';
 export const BACKUP_REMINDER_KEY = 'backupReminder';
+export const NOTES_LAYOUT_KEY = 'notesLayout';
 export const COLOR_MODE_KEY = 'colorMode';
+
+/** Whether there is room for two pages beside each other. */
+export const SPLIT_QUERY = '(min-width: 1100px)';
 
 /** Changes are saved once typing pauses for SAVE_DELAY, and at least every MAX_SAVE_DELAY while it doesn't. */
 export const SAVE_DELAY = 600;

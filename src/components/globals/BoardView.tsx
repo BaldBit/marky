@@ -12,6 +12,7 @@ import { getTitle } from '@utils/index';
 import { EASE_OUT } from '@utils/motion';
 import { getAncestors, getLivePages, getPath } from '@utils/pageTree';
 import ActionMenu from '@ui/ActionMenu';
+import EmptyState from '@ui/EmptyState';
 import Glide from '@ui/Glide';
 import NameDialog from '@ui/NameDialog';
 import PageIcon from '@ui/PageIcon';
@@ -48,6 +49,25 @@ export default function BoardView({ space }: Props) {
       <Typography p={3} color="text.secondary">
         There are no spaces yet. Open the space list in the sidebar to create one.
       </Typography>
+    );
+  }
+
+  if (!inSpace.length) {
+    return (
+      <Box height="100%" overflow="auto" px={{ xs: 2.5, md: 4 }} pt={{ xs: 3, md: 4 }}>
+        <Typography variant="h1">Board</Typography>
+        <EmptyState
+          drawing="board"
+          title="See how far each page is"
+          action={
+            <Button startIcon={<AddIcon />} onClick={() => createPage({ spaceId: space.id, parentId: null })}>
+              Add a page
+            </Button>
+          }
+        >
+          Pages are cards here. Drag them from column to column, such as from To do to Done.
+        </EmptyState>
+      </Box>
     );
   }
 

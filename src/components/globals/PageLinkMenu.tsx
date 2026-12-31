@@ -6,7 +6,6 @@ import uuid from 'short-uuid';
 
 import { useStore } from '@store';
 import { pageUrl } from '@hooks/useRoute';
-import { Page } from '@type/workspace.types';
 import { getTitle } from '@utils/index';
 import { getLivePages, getPath } from '@utils/pageTree';
 
@@ -26,8 +25,11 @@ class PageOption extends TypeaheadOption {
   }
 }
 
+/** Where the text is: in a page, or in a note, which has no pages inside it. */
+type Place = { spaceId: string; pageId?: string };
+
 /** A menu that opens after "[[" is typed, and links to the chosen page or to a new one. */
-function PageLinkMenu({ page }: { page: Page }) {
+function PageLinkMenu({ spaceId, pageId }: Place) {
   const { spaces, pages, workspace } = useStore();
   const [query, setQuery] = useState<string | null>(null);
 
@@ -36,24 +38,24 @@ function PageLinkMenu({ page }: { page: Page }) {
 
     const search = query.trim().toLowerCase();
     const matches = getLivePages({ spaces, pages })
-      .filter((item) => item.id !== page.id && getTitle(item).toLowerCase().includes(search))
+      .filter((item) => item.id !== pageId && getTitle(item).toLowerCase().includes(search))
       // Titles that start with the query come first, and then the pages of this space.
       .sort(
         (a, b) =>
           Number(getTitle(b).toLowerCase().startsWith(search)) - Number(getTitle(a).toLowerCase().startsWith(search)) ||
-          Number(b.spaceId === page.spaceId) - Number(a.spaceId === page.spaceId) ||
+          Number(b.spaceId === spaceId) - Number(a.spaceId === spaceId) ||
           getTitle(a).localeCompare(getTitle(b))
       )
       .slice(0, MAX_OPTIONS)
       .map((item) => new PageOption(getTitle(item), getPath({ spaces, pages }, item), item.id));
 
-    return search ? [...matches, new PageOption(query.trim(), 'Create a subpage')] : matches;
-  }, [query, spaces, pages, page.id, page.spaceId]);
+    return search ? [...matches, new PageOption(query.trim(), pageId ? 'Create a subpage' : 'Create a page')] : matches;
+  }, [query, spaces, pages, pageId, spaceId]);
 
   const handleOnSelect = (option: PageOption, typed: TextNode | null, closeMenu: () => void) => {
     const id = option.pageId ?? uuid.generate();
     if (!option.pageId) {
-      workspace.createPages({ spaceId: page.spaceId, parentId: page.id }, [{ id, title: option.title, content: '' }]);
+      workspace.createPages({ spaceId, parentId: pageId ?? null }, [{ id, title: option.title, content: '' }]);
     }
 
     const link = $createLinkNode(pageUrl(id)).append($createTextNode(option.title));
@@ -73,9 +75,8 @@ function PageLinkMenu({ page }: { page: Page }) {
   );
 }
 
-export const pageLinkPlugin = realmPlugin<{ page: Page }>({
+export const pageLinkPlugin = realmPlugin<Place>({
   init: (realm, params) => {
-    const { page } = params!;
-    realm.pub(addComposerChild$, () => <PageLinkMenu page={page} />);
+    realm.pub(addComposerChild$, () => <PageLinkMenu {...params!} />);
   },
 });

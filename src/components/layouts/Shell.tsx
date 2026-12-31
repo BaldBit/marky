@@ -3,6 +3,7 @@ import { Box, Drawer, IconButton, Stack, Theme, useMediaQuery } from '@mui/mater
 import MenuIcon from '@mui/icons-material/MenuRounded';
 
 import Logo from '@ui/Logo';
+import { SIDEBAR_WIDTH } from '@ui/theme';
 
 type Props = {
   sidebar: ReactNode;
@@ -45,7 +46,7 @@ export default function Shell({ sidebar, topBarAction, location, isFocused, chil
         PaperProps={{
           sx: {
             position: { md: 'static' },
-            width: { xs: 'min(320px, 86vw)', md: 288 },
+            width: { xs: 'min(320px, 86vw)', md: SIDEBAR_WIDTH },
             border: 0,
             color: 'common.white',
             backgroundColor: 'background.default',

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Box, Button, Dialog, keyframes, Stack, Typography } from '@mui/material';
 
+import { useWrittenOut } from '@hooks/useWrittenOut';
 import { Page } from '@type/workspace.types';
 import { getTitle } from '@utils/index';
 import { EASE_OUT } from '@utils/motion';
@@ -14,8 +15,9 @@ type Props = { page: Page; onClose: () => void };
 
 /** Shows a page as slides on the whole screen: its title, and then a slide for every large heading. */
 export default function Presentation({ page, onClose }: Props) {
+  const markdown = useWrittenOut(page);
   // What is presented does not change in the middle of it.
-  const slides = useMemo(() => toSlides(page.content), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const slides = useMemo(() => toSlides(markdown), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [index, setIndex] = useState(0);
   const [isBack, setIsBack] = useState(false);
   const last = slides.length;

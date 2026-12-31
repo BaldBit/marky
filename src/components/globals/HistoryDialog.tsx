@@ -22,6 +22,7 @@ import { OpenPage } from '@store/reducer';
 import { readVersions } from '@db/index';
 import { PageVersion } from '@type/workspace.types';
 import { getTitle } from '@utils/index';
+import { writeOutLists } from '@utils/pageLists';
 import MarkdownPreview from '@ui/MarkdownPreview';
 import TextDiff from '@ui/TextDiff';
 
@@ -37,7 +38,7 @@ type Props = { page: OpenPage; onClose: () => void };
 
 /** Lists the earlier versions of a page, compares them, and puts one back. */
 export default function HistoryDialog({ page, onClose }: Props) {
-  const { workspace } = useStore();
+  const { spaces, pages, workspace } = useStore();
   const [versions, setVersions] = useState<PageVersion[] | null>(null);
   const [hasFailed, setHasFailed] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -129,7 +130,7 @@ export default function HistoryDialog({ page, onClose }: Props) {
                     <Typography variant="h1" mb={2}>
                       {getTitle(selected)}
                     </Typography>
-                    <MarkdownPreview markdown={selected.content} />
+                    <MarkdownPreview markdown={writeOutLists(selected.content, page, { spaces, pages })} />
                   </>
                 )}
                 {view === 'since' && <TextDiff before={toText(selected)} after={toText(page)} />}
