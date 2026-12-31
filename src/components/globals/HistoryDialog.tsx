@@ -10,9 +10,11 @@ import {
   ListItemButton,
   ListItemText,
   Stack,
+  Theme,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
+  useMediaQuery,
 } from '@mui/material';
 
 import { useStore } from '@store';
@@ -39,6 +41,7 @@ export default function HistoryDialog({ page, onClose }: Props) {
   const [versions, setVersions] = useState<PageVersion[] | null>(null);
   const [hasFailed, setHasFailed] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const isSmall = useMediaQuery<Theme>((theme) => theme.breakpoints.down('sm'));
   const [view, setView] = useState<View>('since');
 
   useEffect(() => {
@@ -62,9 +65,16 @@ export default function HistoryDialog({ page, onClose }: Props) {
   };
 
   return (
-    <Dialog open fullWidth maxWidth="lg" onClose={onClose} PaperProps={{ sx: { height: '85vh' } }}>
+    <Dialog
+      open
+      fullWidth
+      maxWidth="lg"
+      onClose={onClose}
+      fullScreen={isSmall}
+      PaperProps={{ sx: { height: { sm: '85vh' } } }}
+    >
       <DialogTitle>History of {getTitle(page)}</DialogTitle>
-      <DialogContent dividers sx={{ display: 'flex', p: 0 }}>
+      <DialogContent dividers sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, p: 0 }}>
         {!selected ? (
           <Typography p={3}>
             {hasFailed && 'The history could not be read.'}
@@ -74,7 +84,17 @@ export default function HistoryDialog({ page, onClose }: Props) {
           <>
             <List
               aria-label="Versions"
-              sx={{ flex: '0 0 220px', overflow: 'auto', px: 1, borderRight: 1, borderColor: 'divider' }}
+              sx={{
+                // On small screens the versions are in a row above the text.
+                display: { xs: 'flex', sm: 'block' },
+                flex: { xs: '0 0 auto', sm: '0 0 220px' },
+                overflow: 'auto',
+                px: 1,
+                borderStyle: 'solid',
+                borderColor: 'divider',
+                borderWidth: { xs: '0 0 1px', sm: '0 1px 0 0' },
+                whiteSpace: 'nowrap',
+              }}
             >
               {versions.map((version, index) => (
                 <ListItemButton
@@ -87,7 +107,7 @@ export default function HistoryDialog({ page, onClose }: Props) {
                 </ListItemButton>
               ))}
             </List>
-            <Stack flexGrow={1} minWidth={0}>
+            <Stack flexGrow={1} minWidth={0} minHeight={0}>
               <ToggleButtonGroup
                 exclusive
                 size="small"
@@ -95,7 +115,7 @@ export default function HistoryDialog({ page, onClose }: Props) {
                 aria-label="What to show"
                 value={view}
                 onChange={(_, newView: View | null) => newView && setView(newView)}
-                sx={{ p: 1.5 }}
+                sx={{ p: 1.5, overflow: 'auto', flexShrink: 0, whiteSpace: 'nowrap' }}
               >
                 <ToggleButton value="since">Changes since then</ToggleButton>
                 <ToggleButton value="before" disabled={!previous}>
@@ -106,7 +126,9 @@ export default function HistoryDialog({ page, onClose }: Props) {
               <Box flexGrow={1} minHeight={0} overflow="auto" px={2} pb={2}>
                 {view === 'preview' && (
                   <>
-                    <Typography variant="h4">{getTitle(selected)}</Typography>
+                    <Typography variant="h1" mb={2}>
+                      {getTitle(selected)}
+                    </Typography>
                     <MarkdownPreview markdown={selected.content} />
                   </>
                 )}

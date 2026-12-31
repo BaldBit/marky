@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { ChangeEvent, InputHTMLAttributes, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Backdrop,
   Button,
@@ -13,6 +13,8 @@ import {
   Typography,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
+import FolderIcon from '@mui/icons-material/DriveFolderUploadRounded';
+import FileIcon from '@mui/icons-material/UploadFileRounded';
 
 import { useStore } from '@store';
 import { navigate, pageUrl } from '@hooks/useRoute';
@@ -27,7 +29,8 @@ import {
   ImportResult,
 } from '@utils/importFiles';
 import { findImageIds } from '@utils/links';
-import FileUploadButton from '@ui/FileUploadButton';
+
+import { ImportOption } from './NewPageOptions';
 
 const MAX_NAMES = 5;
 const NOTHING: ImportResult = { pages: [], images: [], skipped: [] };
@@ -43,19 +46,34 @@ const flatten = (pages: ImportedPage[], parentId?: string, depth = 0): { page: I
     .filter((page) => page.parentId === parentId)
     .flatMap((page) => [{ page, depth }, ...flatten(pages, page.id, depth + 1)]);
 
-type Props = { spaceId: string };
+// React passes this attribute on, but its types do not know it.
+const folderAttributes = { webkitdirectory: '' } as InputHTMLAttributes<HTMLInputElement>;
+
+type Props = {
+  /** Where the pages go. Without it nothing can be imported. */
+  spaceId?: string;
+  /** Shows the options that pick files. */
+  children: (options: ImportOption[]) => ReactNode;
+};
 
 /**
- * Imports files and folders picked with the button or dropped anywhere on the page.
+ * Imports files and folders that are picked, or dropped anywhere on the page.
  */
-export default function FileUploader({ spaceId }: Props) {
+export default function FileUploader({ spaceId, children }: Props) {
   const { workspace } = useStore();
+  // Browsers need a separate input for each.
+  const fileInput = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
   const [{ pages, images }, setImported] = useState(NOTHING);
   const [isDragging, setIsDragging] = useState(false);
   const [isReading, setIsReading] = useState(false);
 
   const openFiles = useCallback(
     async (input: ImportFile[] | Promise<ImportFile[]>) => {
+      if (!spaceId) {
+        workspace.notify('info', 'Create a space first, then import the files into it.');
+        return;
+      }
       setIsReading(true);
       try {
         const result = await importFiles(await input);
@@ -78,7 +96,7 @@ export default function FileUploader({ spaceId }: Props) {
       }
       setIsReading(false);
     },
-    [workspace]
+    [workspace, spaceId]
   );
 
   useEffect(() => {
@@ -114,6 +132,12 @@ export default function FileUploader({ spaceId }: Props) {
     };
   }, [openFiles, workspace]);
 
+  const handleOnPick = ({ target }: ChangeEvent<HTMLInputElement>) => {
+    if (target.files?.length) openFiles(fromFiles(Array.from(target.files)));
+    // Lets the same file be picked again.
+    target.value = '';
+  };
+
   const list = flatten(pages);
   const handleOnClose = () => setImported(NOTHING);
 
@@ -123,6 +147,7 @@ export default function FileUploader({ spaceId }: Props) {
   };
 
   const handleOnUpload = async () => {
+    if (!spaceId) return;
     const used = new Set(pages.flatMap((page) => findImageIds(page.content)));
     const created = await workspace.createPages(
       { spaceId, parentId: null },
@@ -139,12 +164,31 @@ export default function FileUploader({ spaceId }: Props) {
 
   return (
     <>
-      <FileUploadButton
-        onChange={(files) => openFiles(fromFiles(files))}
+      {children([
+        {
+          label: 'Import files',
+          detail: 'HTML, Markdown, or a zip such as a Confluence export',
+          icon: <FileIcon />,
+          onClick: () => fileInput.current?.click(),
+        },
+        {
+          label: 'Import a folder',
+          detail: 'Its folders become nested pages',
+          icon: <FolderIcon />,
+          onClick: () => folderInput.current?.click(),
+        },
+      ])}
+      <input
+        ref={fileInput}
+        type="file"
+        hidden
+        multiple
         accept={IMPORT_EXTENSIONS.map((extension) => `.${extension}`).join(',')}
+        onChange={handleOnPick}
       />
+      <input ref={folderInput} type="file" hidden {...folderAttributes} onChange={handleOnPick} />
       <Backdrop open={isDragging || isReading} sx={{ zIndex: (theme) => theme.zIndex.modal + 1 }}>
-        <Typography variant="h4" color="common.white">
+        <Typography variant="h1" color="common.white" textAlign="center" p={3}>
           {isReading ? 'Reading files…' : 'Drop files or folders to import'}
         </Typography>
       </Backdrop>
@@ -174,7 +218,7 @@ export default function FileUploader({ spaceId }: Props) {
           </List>
         </DialogContent>
         <DialogActions>
-          <Button variant="outlined" color="secondary" onClick={handleOnClose}>
+          <Button variant="outlined" onClick={handleOnClose}>
             Cancel
           </Button>
           <Button onClick={handleOnUpload}>Import</Button>

@@ -1,23 +1,22 @@
 import { DragEvent, useEffect, useState } from 'react';
 import { Box, IconButton, Link, styled } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 
 import { useStore } from '@store';
 import { OpenPage } from '@store/reducer';
 import { EXPANDED_PAGES_KEY } from '@constants/index';
-import { useCreatePage } from '@hooks/useCreatePage';
 import { useLocalStorage } from '@hooks/useLocalStorage';
 import { pageUrl } from '@hooks/useRoute';
 import { getAncestors, getChildren, getDescendants } from '@utils/pageTree';
 import { getTitle } from '@utils/index';
+import { tint } from '@ui/theme';
 
 import PageMenu from './PageMenu';
 
 type Place = 'before' | 'inside' | 'after';
 type DropTarget = { id: string; place: Place };
 
-const INDENT = 18;
+const INDENT = 16;
 
 const getPlace = (event: DragEvent<HTMLElement>): Place => {
   const { top, height } = event.currentTarget.getBoundingClientRect();
@@ -32,7 +31,6 @@ type Props = { spaceId: string; currentPageId?: string };
 /** Lists the pages of a space. Pages can be dragged between, or into, other pages. */
 export default function PageTree({ spaceId, currentPageId }: Props) {
   const { pages, workspace } = useStore();
-  const createPage = useCreatePage();
   const [expandedIds, setExpandedIds] = useLocalStorage<string[]>(EXPANDED_PAGES_KEY, []);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
@@ -131,18 +129,10 @@ export default function PageTree({ spaceId, currentPageId }: Props) {
                   noWrap
                   title={getTitle(page)}
                   aria-current={page.id === currentPageId ? 'page' : undefined}
-                  sx={{ flexGrow: 1, py: 0.75, fontWeight: 600 }}
+                  sx={{ flexGrow: 1, py: 0.75, font: 'inherit', fontWeight: 600 }}
                 >
                   {getTitle(page)}
                 </Link>
-                <IconButton
-                  size="small"
-                  color="inherit"
-                  aria-label={`Add a page inside ${getTitle(page)}`}
-                  onClick={() => createPage({ spaceId, parentId: page.id })}
-                >
-                  <AddIcon fontSize="small" />
-                </IconButton>
                 <PageMenu page={page} />
               </Row>
               {isExpanded && renderPages(page.id, depth + 1)}
@@ -163,18 +153,25 @@ const Row = styled('div', { shouldForwardProp: (prop) => prop !== 'isCurrent' &&
   display: 'flex',
   alignItems: 'center',
   gap: 2,
-  paddingRight: 4,
-  borderRadius: 8,
-  color: isCurrent ? theme.palette.common.white : theme.palette.text.primary,
-  backgroundColor: isCurrent ? theme.palette.primary.dark : 'transparent',
+  minHeight: 36,
+  paddingRight: 6,
+  borderRadius: 999,
+  fontSize: '0.9375rem',
+  // The current page takes the color of the sheet it is on.
+  color: isCurrent ? theme.palette.text.primary : 'inherit',
+  backgroundColor: isCurrent ? theme.palette.background.paper : 'transparent',
   boxShadow:
     dropPlace &&
     {
-      before: `0 -2px 0 ${theme.palette.secondary.main}`,
-      after: `0 2px 0 ${theme.palette.secondary.main}`,
-      inside: `inset 0 0 0 2px ${theme.palette.secondary.main}`,
+      before: '0 -2px 0 #80cbc4',
+      after: '0 2px 0 #80cbc4',
+      inside: 'inset 0 0 0 2px #80cbc4',
     }[dropPlace],
   '&:hover': {
-    backgroundColor: isCurrent ? theme.palette.primary.darker : theme.palette.primary.light,
+    backgroundColor: isCurrent ? theme.palette.background.paper : tint(10),
+  },
+  // With a pointer, the actions show on the row that it is on.
+  '@media (hover: hover)': {
+    '&:not(:hover, :focus-within) > a ~ button': { display: isCurrent ? undefined : 'none' },
   },
 }));

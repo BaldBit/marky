@@ -1,55 +1,20 @@
 import { ChangeEvent, useRef, useState } from 'react';
-import {
-  Alert,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
-  Stack,
-} from '@mui/material';
+import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Stack } from '@mui/material';
 
 import { useStore } from '@store';
-import { BACKUP_REMINDER_INTERVAL, BACKUP_REMINDER_KEY } from '@constants/index';
-import { readBackupData } from '@db/index';
-import { useLocalStorage } from '@hooks/useLocalStorage';
 import { navigate } from '@hooks/useRoute';
 import { BackupData } from '@type/workspace.types';
-import { createBackup, parseBackup, withNewIds } from '@utils/backup';
-import { download } from '@utils/exportFiles';
+import { parseBackup, withNewIds } from '@utils/backup';
 import { count } from '@utils/index';
 
 const toMessage = (error: unknown) => (error instanceof Error ? error.message : 'Something went wrong');
 
-/** Backs up everything to a file, restores it, and reminds the user when the last backup is old. */
-export default function BackupMenu() {
-  const { pages, workspace } = useStore();
-  const [{ backedUpAt, remindAt }, setReminder] = useLocalStorage(BACKUP_REMINDER_KEY, { backedUpAt: 0, remindAt: 0 });
+/** Picks a backup, and puts it next to, or in place of, what there is. */
+export default function RestoreBackup() {
+  const { workspace } = useStore();
   const [restoring, setRestoring] = useState<BackupData | null>(null);
   const [isBusy, setIsBusy] = useState(false);
-  const [openedAt] = useState(Date.now);
   const input = useRef<HTMLInputElement>(null);
-
-  // Changes since the last backup that have been at risk for a while.
-  const oldestAtRisk = Math.min(...pages.filter((page) => page.updatedAt > backedUpAt).map((page) => page.updatedAt));
-  const isReminding = openedAt > remindAt && oldestAtRisk < openedAt - BACKUP_REMINDER_INTERVAL;
-
-  const handleOnBackup = async () => {
-    try {
-      if (!(await workspace.save())) throw new Error('Some changes could not be saved, so they are not in the backup');
-      const now = new Date();
-      const data = await readBackupData();
-      download(
-        new Blob([createBackup(data)], { type: 'application/zip' }),
-        `marky-backup-${now.toISOString().slice(0, 10)}.zip`
-      );
-      setReminder({ backedUpAt: now.getTime(), remindAt: 0 });
-    } catch (error) {
-      console.error(error);
-      workspace.notify('error', `No backup was made. ${toMessage(error)}`);
-    }
-  };
 
   const handleOnPick = async ({ target }: ChangeEvent<HTMLInputElement>) => {
     const file = target.files?.[0];
@@ -82,17 +47,9 @@ export default function BackupMenu() {
 
   return (
     <>
-      {isReminding && (
-        <Alert
-          severity="info"
-          sx={{ py: 0 }}
-          onClose={() => setReminder({ backedUpAt, remindAt: openedAt + BACKUP_REMINDER_INTERVAL })}
-        >
-          Your pages are only in this browser. Back them up.
-        </Alert>
-      )}
-      <Button onClick={handleOnBackup}>Back up</Button>
-      <Button onClick={() => input.current?.click()}>Restore</Button>
+      <Button variant="outlined" onClick={() => input.current?.click()}>
+        Restore a backup
+      </Button>
       <input ref={input} type="file" accept=".zip" hidden onChange={handleOnPick} />
 
       {restoring && (

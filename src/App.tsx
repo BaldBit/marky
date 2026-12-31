@@ -1,56 +1,56 @@
+import { useEffect } from 'react';
 import CssBaseline from '@mui/material/CssBaseline';
-import { GlobalStyles, ThemeProvider } from '@mui/material';
+import { alpha, GlobalStyles, ThemeProvider } from '@mui/material';
 
 import { StoreProvider } from '@store';
-import { theme } from '@ui/theme';
+import { useColorMode } from '@hooks/useColorMode';
+import { darkTheme, lightTheme } from '@ui/theme';
+import { codeVariables } from '@ui/theme/codeMirror';
 import OfflineSupport from '@globals/OfflineSupport';
 import WorkspacePage from '@pages/Workspace';
 
 const defaultStyles = (
   <GlobalStyles
     styles={(theme) => ({
-      html: {
-        fontSize: 16,
-        height: '100%',
-      },
-      body: {
-        height: '100%',
-      },
+      ':root': codeVariables(theme),
       '#root': {
-        height: '100%',
+        // The visible height, which on phones changes with the browser's own bars.
+        height: ['100vh', '100dvh'],
       },
-      '::-webkit-scrollbar': {
-        width: '7px' /* width of the entire scrollbar */,
-        height: '7px' /* height of the entire scrollbar */,
+      '*': {
+        scrollbarWidth: 'thin',
+        scrollbarColor: 'rgb(128 150 145 / 0.5) transparent',
       },
-      '::-webkit-scrollbar-track': {
-        background: 'transparent' /* color of the tracking area */,
+      mark: {
+        color: 'inherit',
+        backgroundColor: alpha(theme.palette.primary.main, 0.28),
+        borderRadius: 3,
       },
-      '::-webkit-scrollbar-thumb': {
-        backgroundColor: theme.palette.primary.main /* color of the scroll thumb */,
-        borderRadius: '6px' /* roundness of the scroll thumb */,
-        transition: 'all 0.3s',
-        cursor: 'pointer',
-      },
-      '::-webkit-scrollbar-thumb:hover': {
-        backgroundColor: theme.palette.primary.dark /* color of the scroll thumb when hovered */,
+      '@media (prefers-reduced-motion: reduce)': {
+        '*, *::before, *::after': { animationDuration: '0.01ms !important', transitionDuration: '0.01ms !important' },
       },
     })}
   />
 );
 
 function App() {
+  const { colorMode, setColorMode, isDark } = useColorMode();
+  const theme = isDark ? darkTheme : lightTheme;
+
+  useEffect(() => {
+    // Colors the browser's bar on phones, and the title bar of the installed app.
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.palette.background.default);
+  }, [theme]);
+
   return (
-    <>
-      <StoreProvider>
-        <ThemeProvider theme={theme}>
-          <CssBaseline />
-          {defaultStyles}
-          <WorkspacePage />
-          <OfflineSupport />
-        </ThemeProvider>
-      </StoreProvider>
-    </>
+    <StoreProvider>
+      <ThemeProvider theme={theme}>
+        <CssBaseline />
+        {defaultStyles}
+        <WorkspacePage colorMode={colorMode} onColorModeChange={setColorMode} />
+        <OfflineSupport />
+      </ThemeProvider>
+    </StoreProvider>
   );
 }
 

@@ -1,14 +1,13 @@
 import { useState } from 'react';
-import { Box, Button, Stack } from '@mui/material';
+import { Box, Button, Stack, Typography } from '@mui/material';
 
 import { useStore } from '@store';
 import { OpenPage } from '@store/reducer';
 import { TRASH_URL } from '@hooks/useRoute';
 import { isLive } from '@utils/pageTree';
-import Message from '@ui/Message';
 
-import LinkedFrom from './LinkedFrom';
 import MDEditor from './MDEditor';
+import PageBar from './PageBar';
 import PageHeader from './PageHeader';
 
 type Props = { pageId: string; onOpenTag: (tag: string) => void };
@@ -20,11 +19,11 @@ export default function PageView({ pageId, onOpenTag }: Props) {
   if (page && isLive({ spaces, pages }, page)) return <LivePage page={page} onOpenTag={onOpenTag} />;
 
   return (
-    <Stack height="100%" justifyContent="center" alignItems="center" spacing={2}>
-      <Message
-        image="./empty_files_hero.svg"
-        message={page ? 'This page is in the trash' : 'This page does not exist, or was deleted for good'}
-      />
+    <Stack height="100%" justifyContent="center" alignItems="center" textAlign="center" spacing={2} p={3}>
+      <img src="./empty_files_hero.svg" alt="" width={180} height={180} />
+      <Typography variant="h6" component="h1">
+        {page ? 'This page is in the trash' : 'This page does not exist, or was deleted for good'}
+      </Typography>
       {page && <Button href={TRASH_URL}>Open trash</Button>}
     </Stack>
   );
@@ -36,9 +35,10 @@ function LivePage({ page, onOpenTag }: { page: OpenPage; onOpenTag: Props['onOpe
 
   return (
     <Stack height="100%">
-      <PageHeader page={page} isNew={isNew} onOpenTag={onOpenTag} />
-      <LinkedFrom pageId={page.id} />
-      <Box minHeight={0} flexGrow={1}>
+      <PageBar page={page} />
+      {/* The padding keeps the line with the cursor from scrolling under the toolbar. */}
+      <Box minHeight={0} flexGrow={1} overflow="auto" sx={{ scrollPaddingTop: 64 }}>
+        <PageHeader page={page} isNew={isNew} onOpenTag={onOpenTag} />
         <MDEditor key={page.loads} page={page} autoFocus={!isNew} />
       </Box>
     </Stack>

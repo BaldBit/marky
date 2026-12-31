@@ -1,3 +1,7 @@
+import ChecklistIcon from '@mui/icons-material/ChecklistRounded';
+import GavelIcon from '@mui/icons-material/GavelRounded';
+import GroupsIcon from '@mui/icons-material/GroupsRounded';
+
 import { NewPage } from '@type/workspace.types';
 
 const today = () => {
@@ -9,11 +13,13 @@ const today = () => {
 const table = (...columns: string[]) =>
   [columns, columns.map(() => '---'), columns.map(() => ' ')].map((row) => `| ${row.join(' | ')} |`).join('\n');
 
-type Template = { label: string; create: () => NewPage };
+type Template = { label: string; detail: string; Icon: typeof GroupsIcon; create: () => NewPage };
 
 export const templates: Template[] = [
   {
     label: 'Meeting notes',
+    detail: 'Goals, discussion and actions',
+    Icon: GroupsIcon,
     create: () => ({
       title: `Meeting notes ${today()}`,
       content: `**Date:** ${today()}
@@ -39,6 +45,8 @@ ${table('Topic', 'Who', 'Notes')}
   },
   {
     label: 'Decision',
+    detail: 'Options, and why one was picked',
+    Icon: GavelIcon,
     create: () => ({
       title: 'Decision: ',
       content: `**Status:** Proposed
@@ -66,6 +74,8 @@ What becomes easier or harder?`,
   },
   {
     label: 'How-to',
+    detail: 'Step-by-step instructions',
+    Icon: ChecklistIcon,
     create: () => ({
       title: 'How to ',
       content: `What this guide helps you do, and who it is for.

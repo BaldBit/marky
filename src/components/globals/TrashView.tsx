@@ -5,6 +5,7 @@ import { useStore } from '@store';
 import { navigate, pageUrl, spaceUrl } from '@hooks/useRoute';
 import { count, getTitle } from '@utils/index';
 import { getDescendants } from '@utils/pageTree';
+import { readingColumn } from '@ui/theme';
 import ConfirmDialog from '@ui/ConfirmDialog';
 
 type Item = { id: string; name: string; detail: string; deletedAt: number; onRestore: () => void };
@@ -43,11 +44,9 @@ export default function TrashView() {
     .sort((a, b) => b.deletedAt - a.deletedAt);
 
   return (
-    <Box p={4} height="100%" overflow="auto">
+    <Box height="100%" overflow="auto" sx={{ px: readingColumn, py: { xs: 3, md: 6 } }}>
       <Stack direction="row" justifyContent="space-between" alignItems="center">
-        <Typography variant="h4" component="h1">
-          Trash
-        </Typography>
+        <Typography variant="h1">Trash</Typography>
         <Button color="error" disabled={!items.length} onClick={() => setPurging(items)}>
           Empty trash
         </Button>
@@ -55,13 +54,14 @@ export default function TrashView() {
       {!items.length && <Typography mt={3}>The trash is empty.</Typography>}
       <List>
         {items.map((item) => (
-          <ListItem key={item.id} sx={{ gap: 1 }}>
+          <ListItem key={item.id} divider disableGutters sx={{ gap: 1, flexWrap: { xs: 'wrap', sm: 'nowrap' } }}>
             <ListItemText
               primary={item.name}
               secondary={`${item.detail}, deleted ${new Date(item.deletedAt).toLocaleString()}`}
               primaryTypographyProps={{ noWrap: true, fontWeight: 700 }}
+              sx={{ flexBasis: { xs: '100%', sm: 0 } }}
             />
-            <Button color="secondary" onClick={item.onRestore}>
+            <Button variant="outlined" onClick={item.onRestore}>
               Restore
             </Button>
             <Button variant="outlined" color="error" onClick={() => setPurging([item])}>

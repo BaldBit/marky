@@ -1,0 +1,112 @@
+import { useState } from 'react';
+import { Alert, Box, Button, Stack, Typography } from '@mui/material';
+import AddIcon from '@mui/icons-material/AddRounded';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineRounded';
+import HomeIcon from '@mui/icons-material/HomeRounded';
+import SearchIcon from '@mui/icons-material/SearchRounded';
+import SettingsIcon from '@mui/icons-material/SettingsRounded';
+
+import { useBackup } from '@hooks/useBackup';
+import { spaceUrl, TRASH_URL } from '@hooks/useRoute';
+import { Page, Space } from '@type/workspace.types';
+import Logo from '@ui/Logo';
+import NavRow from '@ui/NavRow';
+import { tint } from '@ui/theme';
+
+import { ColorModeProps } from './ColorModeSwitch';
+import PageLinks from './PageLinks';
+import PageTree from './PageTree';
+import SettingsDialog from './SettingsDialog';
+import SpaceSwitcher from './SpaceSwitcher';
+
+type Props = ColorModeProps & {
+  space?: Space;
+  favourites: Page[];
+  currentPageId?: string;
+  isEmpty: boolean;
+  isTrashOpen: boolean;
+  onSearch: () => void;
+  onNewPage: () => void;
+};
+
+export default function Sidebar({
+  space,
+  favourites,
+  currentPageId,
+  isEmpty,
+  isTrashOpen,
+  onSearch,
+  onNewPage,
+  ...colorModeProps
+}: Props) {
+  const backup = useBackup();
+  const [isInSettings, setIsInSettings] = useState(false);
+
+  return (
+    <Stack height="100%">
+      <Stack p={1.5} pb={1}>
+        <Box px={0.5} py={0.5} mb={1}>
+          <Logo />
+        </Box>
+        <SpaceSwitcher space={space} />
+        {space && (
+          <Button
+            fullWidth
+            startIcon={<AddIcon />}
+            onClick={onNewPage}
+            sx={{
+              my: 1.25,
+              color: '#004d40',
+              backgroundColor: '#e0f2f1',
+              '&:hover': { backgroundColor: 'common.white' },
+            }}
+          >
+            New page
+          </Button>
+        )}
+        <NavRow onClick={onSearch} title="Ctrl+K, or Cmd+K on a Mac">
+          <SearchIcon fontSize="small" /> Search
+        </NavRow>
+        <NavRow
+          href={space ? spaceUrl(space.id) : '#/'}
+          aria-current={!currentPageId && !isTrashOpen ? 'page' : undefined}
+        >
+          <HomeIcon fontSize="small" /> Home
+        </NavRow>
+      </Stack>
+      <Box flexGrow={1} minHeight={0} overflow="auto" px={1.5} py={1}>
+        <PageLinks title="Favourites" pages={favourites} currentPageId={currentPageId} />
+        {space && (
+          <>
+            <Typography variant="body2" fontWeight={600} px={1.5} mb={0.5} sx={{ opacity: 0.8 }}>
+              Pages
+            </Typography>
+            {isEmpty && (
+              <Typography variant="body2" px={1.5} py={0.5}>
+                No pages yet
+              </Typography>
+            )}
+            <PageTree spaceId={space.id} currentPageId={currentPageId} />
+          </>
+        )}
+      </Box>
+      <Stack spacing={0.25} p={1.5} borderTop={1} borderColor={tint(14)}>
+        {backup.isReminding && (
+          <Alert severity="info" sx={{ mb: 1, '& .MuiAlert-message': { flexGrow: 1 } }} onClose={backup.remindLater}>
+            Your pages are only in this browser.
+            <Button size="small" onClick={backup.backUp} sx={{ mt: 1, display: 'block' }}>
+              Back up now
+            </Button>
+          </Alert>
+        )}
+        <NavRow href={TRASH_URL} aria-current={isTrashOpen ? 'page' : undefined}>
+          <DeleteOutlineIcon fontSize="small" /> Trash
+        </NavRow>
+        <NavRow onClick={() => setIsInSettings(true)}>
+          <SettingsIcon fontSize="small" /> Settings and backup
+        </NavRow>
+      </Stack>
+      {isInSettings && <SettingsDialog backup={backup} onClose={() => setIsInSettings(false)} {...colorModeProps} />}
+    </Stack>
+  );
+}

@@ -1,6 +1,6 @@
 import { KeyboardEvent, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Box, Chip, Dialog, InputBase, Link, Stack, Typography } from '@mui/material';
-import SearchIcon from '@mui/icons-material/Search';
+import SearchIcon from '@mui/icons-material/SearchRounded';
 
 import { useStore } from '@store';
 import { OpenPage } from '@store/reducer';
@@ -85,7 +85,7 @@ export default function SearchDialog({ recentPages, initialTags, onClose }: Prop
       maxWidth="sm"
       onClose={onClose}
       aria-label="Search"
-      sx={{ '& .MuiDialog-container': { alignItems: 'flex-start' } }}
+      sx={{ '& .MuiDialog-container': { alignItems: 'flex-start' }, '& .MuiDialog-paper': { mt: { sm: '12vh' } } }}
     >
       <Stack direction="row" alignItems="center" spacing={1} px={2} py={1.5} borderBottom={1} borderColor="divider">
         <SearchIcon color="action" />
@@ -154,7 +154,7 @@ export default function SearchDialog({ recentPages, initialTags, onClose }: Prop
               px: 1.5,
               py: 1,
               borderRadius: 2,
-              backgroundColor: (theme) => (page === selected ? theme.palette.primary.light : undefined),
+              backgroundColor: page === selected ? 'action.selected' : undefined,
             }}
           >
             <Typography noWrap fontWeight={600}>

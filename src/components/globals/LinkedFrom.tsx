@@ -29,9 +29,8 @@ export default function LinkedFrom({ pageId }: Props) {
       direction="row"
       flexWrap="wrap"
       columnGap={1.5}
-      px={2}
-      pb={1}
-      sx={{ backgroundColor: (theme) => theme.palette.grey[100], maxHeight: 72, overflow: 'auto', flexShrink: 0 }}
+      mt={1}
+      sx={{ maxHeight: 72, overflow: 'auto' }}
     >
       <Typography variant="body2" color="text.secondary">
         Linked from

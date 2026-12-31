@@ -1,25 +1,30 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, ReactNode, useState } from 'react';
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from '@mui/material';
 
 type Props = {
   title: string;
   label?: string;
+  helperText?: string;
   /** Whether it can be left empty. */
   isOptional?: boolean;
   confirmLabel: string;
   initialName?: string;
   onConfirm: (name: string) => void;
   onClose: () => void;
+  /** Shown above the field. */
+  children?: ReactNode;
 };
 
 export default function NameDialog({
   title,
   label = 'Name',
+  helperText,
   isOptional,
   confirmLabel,
   initialName = '',
   onConfirm,
   onClose,
+  children,
 }: Props) {
   const [name, setName] = useState(initialName);
 
@@ -34,7 +39,15 @@ export default function NameDialog({
       <form onSubmit={handleSubmit}>
         <DialogTitle>{title}</DialogTitle>
         <DialogContent dividers>
-          <TextField label={label} fullWidth autoFocus value={name} onChange={(event) => setName(event.target.value)} />
+          {children}
+          <TextField
+            label={label}
+            helperText={helperText}
+            fullWidth
+            autoFocus
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
         </DialogContent>
         <DialogActions>
           <Button variant="outlined" onClick={onClose}>

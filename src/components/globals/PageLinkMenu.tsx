@@ -79,7 +79,10 @@ function PageLinkMenu({ page }: { page: Page }) {
             placement="bottom-start"
             sx={{ zIndex: 'modal' }}
           >
-            <Paper elevation={8} sx={{ width: 320, maxHeight: 320, overflow: 'auto', my: 0.5 }}>
+            <Paper
+              elevation={8}
+              sx={{ width: 320, maxHeight: 320, overflow: 'auto', my: 0.5, border: 1, borderColor: 'divider' }}
+            >
               <MenuList dense aria-label="Link to a page">
                 {options.map((option, index) => (
                   <MenuItem

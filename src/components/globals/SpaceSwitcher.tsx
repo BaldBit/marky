@@ -1,86 +1,88 @@
 import { useState } from 'react';
-import { MenuItem, Stack, TextField } from '@mui/material';
+import { Divider, ListItemIcon, ListItemText, Menu, MenuItem, Typography } from '@mui/material';
+import AddIcon from '@mui/icons-material/AddRounded';
+import CheckIcon from '@mui/icons-material/CheckRounded';
+import UnfoldMoreIcon from '@mui/icons-material/UnfoldMoreRounded';
 
 import { useStore } from '@store';
 import { navigate, spaceUrl } from '@hooks/useRoute';
 import { Space } from '@type/workspace.types';
-import { exportSpace } from '@utils/exportFiles';
-import { countLivePages, liveSpaces } from '@utils/pageTree';
-import { exportWebsite } from '@utils/website';
-import ActionMenu from '@ui/ActionMenu';
+import { liveSpaces } from '@utils/pageTree';
 import NameDialog from '@ui/NameDialog';
+import NavRow from '@ui/NavRow';
 
 type Props = { space?: Space };
 
-/** Picks the space whose pages are listed, and has the actions for whole spaces. */
+/** Picks the space whose pages are listed, or makes a new one. */
 export default function SpaceSwitcher({ space }: Props) {
-  const { spaces, pages, workspace } = useStore();
-  const [dialog, setDialog] = useState<'create' | 'rename' | null>(null);
+  const { spaces, workspace } = useStore();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
 
   const handleOnCreate = async (name: string) => {
     const created = await workspace.createSpace(name);
     if (created) navigate(spaceUrl(created.id));
   };
 
-  const handleOnExport = (target: Space, exportAs: typeof exportSpace) => {
-    if (countLivePages({ spaces, pages }, target.id)) exportAs(target, pages);
-    else workspace.notify('warning', 'This space has no pages to export');
-  };
-
-  const handleOnTrash = async (target: Space) => {
-    if (!(await workspace.trashSpace(target.id))) return;
-    navigate('#/');
-    workspace.notify('success', `“${target.name}” was moved to the trash`);
-  };
-
   return (
-    <Stack direction="row" alignItems="center" spacing={1}>
-      <TextField
-        select
-        fullWidth
-        label="Space"
-        value={space?.id ?? ''}
-        onChange={(event) => navigate(spaceUrl(event.target.value))}
-        sx={{ minWidth: 0 }}
+    <>
+      <NavRow
+        aria-haspopup="menu"
+        aria-expanded={!!anchor}
+        onClick={(event) => setAnchor(event.currentTarget)}
+        sx={{ minHeight: 48 }}
+      >
+        <Typography component="span" flexGrow={1} minWidth={0} sx={{ font: 'inherit', lineHeight: 1.3 }}>
+          <Typography component="span" display="block" variant="caption" lineHeight={1.3} sx={{ opacity: 0.8 }}>
+            Space
+          </Typography>
+          <Typography component="span" display="block" noWrap fontWeight={700} lineHeight={1.3}>
+            {space?.name ?? 'None yet'}
+          </Typography>
+        </Typography>
+        <UnfoldMoreIcon fontSize="small" />
+      </NavRow>
+      <Menu
+        anchorEl={anchor}
+        open={!!anchor}
+        onClose={() => setAnchor(null)}
+        MenuListProps={{ 'aria-label': 'Switch space' }}
+        slotProps={{ paper: { sx: { width: 264, maxHeight: '70vh' } } }}
       >
         {liveSpaces(spaces).map(({ id, name }) => (
-          <MenuItem key={id} value={id}>
-            {name}
+          <MenuItem
+            key={id}
+            selected={id === space?.id}
+            onClick={() => {
+              setAnchor(null);
+              navigate(spaceUrl(id));
+            }}
+          >
+            <ListItemText primary={name} primaryTypographyProps={{ noWrap: true, fontWeight: 600 }} />
+            {id === space?.id && <CheckIcon fontSize="small" />}
           </MenuItem>
         ))}
-      </TextField>
-      <ActionMenu
-        label="Space actions"
-        actions={[
-          { label: 'New space', onClick: () => setDialog('create') },
-          ...(space
-            ? [
-                { label: 'Rename space', onClick: () => setDialog('rename') },
-                { label: 'Export as Markdown', onClick: () => handleOnExport(space, exportSpace) },
-                { label: 'Export as website', onClick: () => handleOnExport(space, exportWebsite) },
-                { label: 'Move space to trash', onClick: () => handleOnTrash(space) },
-              ]
-            : []),
-        ]}
-      />
-
-      {dialog === 'create' && (
+        {space && <Divider />}
+        <MenuItem
+          onClick={() => {
+            setAnchor(null);
+            setIsCreating(true);
+          }}
+        >
+          <ListItemIcon>
+            <AddIcon fontSize="small" />
+          </ListItemIcon>
+          New space
+        </MenuItem>
+      </Menu>
+      {isCreating && (
         <NameDialog
           title="New space"
           confirmLabel="Create"
           onConfirm={handleOnCreate}
-          onClose={() => setDialog(null)}
+          onClose={() => setIsCreating(false)}
         />
       )}
-      {dialog === 'rename' && space && (
-        <NameDialog
-          title="Rename space"
-          confirmLabel="Rename"
-          initialName={space.name}
-          onConfirm={(name) => workspace.renameSpace(space.id, name)}
-          onClose={() => setDialog(null)}
-        />
-      )}
-    </Stack>
+    </>
   );
 }

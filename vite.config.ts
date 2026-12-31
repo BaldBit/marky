@@ -42,8 +42,8 @@ export default defineConfig({
         short_name: 'Marky',
         description: 'A wiki that runs in your browser, also offline',
         display: 'standalone',
-        theme_color: '#00897b',
-        background_color: '#f5f5f5',
+        theme_color: '#004d40',
+        background_color: '#004d40',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -58,5 +58,14 @@ export default defineConfig({
     }),
   ],
   base: './',
+  build: {
+    rollupOptions: {
+      output: {
+        // About a hundred small files, one for each language in code blocks. The offline copy is downloaded file by
+        // file, so one file makes that a lot faster.
+        manualChunks: (id) => (id.includes('@codemirror/legacy-modes') ? 'code-languages' : undefined),
+      },
+    },
+  },
   test: { environment: 'jsdom' },
 });

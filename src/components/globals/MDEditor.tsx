@@ -1,4 +1,4 @@
-import { ClipboardEvent, useRef, useState } from 'react';
+import { ClipboardEvent, useRef } from 'react';
 import {
   // plugins
   MDXEditor,
@@ -26,7 +26,6 @@ import {
   InsertThematicBreak,
   ListsToggle,
   InsertCodeBlock,
-  DiffSourceToggleWrapper,
   // plugin authoring
   addExportVisitor$,
   GenericHTMLNode,
@@ -40,10 +39,14 @@ import { getImagePreview, storeImageFile } from '@utils/images';
 import { count } from '@utils/index';
 import { convertCopiedHtml, hasText } from '@utils/richPaste';
 
+import { documentStyles, readingColumn } from '@ui/theme';
+import { codeMirrorTheme } from '@ui/theme/codeMirror';
+
+import EditorToolbar from './EditorToolbar';
 import { pageLinkPlugin } from './PageLinkMenu';
 
 import '@mdxeditor/editor/style.css';
-import { styled } from '@mui/material';
+import { GlobalStyles, styled, useTheme } from '@mui/material';
 
 const codeBlockLanguages = {
   txt: 'Plain text',
@@ -91,7 +94,7 @@ type Props = { page: Page; autoFocus: boolean };
  */
 export default function MDEditor({ page, autoFocus }: Props) {
   const { workspace } = useStore();
-  const [openedContent] = useState(page.content);
+  const { palette } = useTheme();
   // The editor reports a change when it reformats the markdown it loads. Only changes that follow
   // user input count, so that opening a file does not alter it.
   const hasInput = useRef(false);
@@ -154,8 +157,11 @@ export default function MDEditor({ page, autoFocus }: Props) {
       onDropCapture={handleInput}
       onPasteCapture={handlePaste}
     >
+      {editorStyles}
       <MDXEditor
         ref={editor}
+        className={`marky-editor ${palette.mode === 'dark' ? 'dark-theme' : ''}`}
+        contentEditableClassName="marky-content"
         markdown={page.content}
         autoFocus={autoFocus}
         onChange={(content) => {
@@ -178,24 +184,21 @@ export default function MDEditor({ page, autoFocus }: Props) {
             // Without a fallback, one code block in an unlisted language stops the whole file from opening.
             codeBlockEditorDescriptors: [{ priority: -1, match: () => true, Editor: CodeMirrorEditor }],
           }),
-          codeMirrorPlugin({ codeBlockLanguages }),
-          diffSourcePlugin({
-            diffMarkdown: openedContent,
-            viewMode: 'rich-text',
-          }),
+          codeMirrorPlugin({ codeBlockLanguages, codeMirrorExtensions: codeMirrorTheme }),
+          diffSourcePlugin({ viewMode: 'rich-text', codeMirrorExtensions: codeMirrorTheme }),
           toolbarPlugin({
             toolbarContents: () => (
-              <DiffSourceToggleWrapper>
+              <EditorToolbar>
                 <UndoRedo />
                 <BlockTypeSelect />
+                <BoldItalicUnderlineToggles />
+                <ListsToggle />
                 <CreateLink />
                 <InsertImage />
                 <InsertTable />
                 <InsertThematicBreak />
-                <ListsToggle />
-                <BoldItalicUnderlineToggles />
                 <InsertCodeBlock />
-              </DiffSourceToggleWrapper>
+              </EditorToolbar>
             ),
           }),
         ]}
@@ -204,61 +207,81 @@ export default function MDEditor({ page, autoFocus }: Props) {
   );
 }
 
+/** The editor's own colors. They are global because its menus and dialogs are outside of it. */
+const editorStyles = (
+  <GlobalStyles
+    styles={({ palette, typography }) => {
+      const accent = (percent: number) => `color-mix(in srgb, ${palette.primary.main} ${percent}%, transparent)`;
+      const base = (percent: number) =>
+        `color-mix(in srgb, ${palette.text.primary} ${percent}%, ${palette.background.paper})`;
+
+      return {
+        // Twice, to win from the class that sets the defaults.
+        '.marky-editor.marky-editor': {
+          fontFamily: typography.fontFamily,
+          color: palette.text.primary,
+          '& button, & input, & select': { fontFamily: 'inherit' },
+          '& [class*="PopoverContent"]': { border: `1px solid ${palette.divider}` },
+          '--accentBgSubtle': accent(8),
+          '--accentBg': accent(12),
+          '--accentBgHover': accent(18),
+          '--accentBgActive': accent(24),
+          '--accentLine': accent(35),
+          '--accentBorder': accent(50),
+          '--accentBorderHover': accent(70),
+          '--accentSolid': palette.primary.main,
+          '--accentSolidHover': palette.primary.dark,
+          '--accentText': palette.primary.main,
+          '--accentTextContrast': palette.primary.main,
+          '--basePageBg': palette.background.paper,
+          '--baseBase': palette.background.paper,
+          '--baseBgSubtle': base(3),
+          '--baseBg': base(6),
+          '--baseBgHover': base(9),
+          '--baseBgActive': base(12),
+          '--baseLine': base(14),
+          '--baseBorder': base(20),
+          '--baseBorderHover': base(38),
+          '--baseSolid': base(50),
+          '--baseSolidHover': base(58),
+          '--baseText': palette.text.secondary,
+          '--baseTextContrast': palette.text.primary,
+        },
+      };
+    }}
+  />
+);
+
 const MDContainer = styled('div')(({ theme }) => ({
-  position: 'relative',
-  height: '100%',
-  '.mdxeditor': {
-    height: '100%',
-    display: 'flex',
-    flexDirection: 'column',
-    flexWrap: 'nowrap',
-    alignItems: 'flex-start',
-    background: '#cfd8dc',
-  },
   '.mdxeditor-toolbar': {
-    position: 'relative',
-    overflow: 'hidden',
-    flexWrap: 'wrap',
-    flexShrink: 0,
+    top: 0,
+    zIndex: 2,
     width: '100%',
     borderRadius: 0,
-    background: theme.palette.common.white,
-    zIndex: 1,
-  },
-  '.mdxeditor-diff-source-wrapper': {
-    width: '100%',
-    overflow: 'auto',
-    flexGrow: 1,
-    padding: 32,
-    position: 'relative',
-
-    '&:before': {
-      content: '""',
-      position: 'sticky',
-      top: 0,
-      left: 0,
-      right: 0,
-      boxShadow: theme.customShadows.pageShadow,
-      transform: 'translateY(-32px)',
-      margin: '0 -32px',
-      display: 'flex',
-      zIndex: 1,
+    padding: `6px max(12px, calc(50% - 388px))`,
+    borderBlock: `1px solid ${theme.palette.divider}`,
+    background: theme.palette.background.paper,
+    // One row, that scrolls sideways when it does not fit.
+    scrollbarWidth: 'none',
+    '& > *': { flexShrink: 0 },
+    '& button': {
+      borderRadius: 6,
+      '@media (pointer: coarse)': { padding: 7 },
     },
   },
-  '.mdxeditor-rich-text-editor, .mdxeditor-diff-editor, .mdxeditor-source-editor': {
-    background: theme.palette.common.white,
-    borderRadius: 16,
-    overflow: 'hidden',
-    minHeight: '100%',
-    padding: '0 32px',
-
+  '.marky-content': {
     // Lets a click below the last line start writing.
-    '.mdxeditor-root-contenteditable > [contenteditable]': {
-      minHeight: '60vh',
+    minHeight: '60vh',
+    padding: `24px ${readingColumn} 96px`,
+    ...documentStyles(theme),
+    '[class*="codeMirrorWrapper"]': {
+      backgroundColor: 'var(--code-background)',
+      // Keeps the language menu, which is over the code, off the first line.
+      [theme.breakpoints.down('sm')]: { paddingTop: 48 },
     },
-    '& img': {
-      maxWidth: '100%',
-      height: 'auto',
-    },
+  },
+  '.mdxeditor-source-editor, .mdxeditor-diff-editor': {
+    minHeight: '60vh',
+    padding: '16px 12px 64px',
   },
 }));

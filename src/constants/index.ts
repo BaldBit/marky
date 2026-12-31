@@ -4,6 +4,7 @@ export const LAST_SPACE_KEY = 'lastSpace';
 export const EXPANDED_PAGES_KEY = 'expandedPages';
 export const RECENT_PAGES_KEY = 'recentPages';
 export const BACKUP_REMINDER_KEY = 'backupReminder';
+export const COLOR_MODE_KEY = 'colorMode';
 
 /** Changes are saved once typing pauses for SAVE_DELAY, and at least every MAX_SAVE_DELAY while it doesn't. */
 export const SAVE_DELAY = 600;
