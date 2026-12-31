@@ -99,4 +99,4 @@ Contributions are welcome. The [issues](https://github.com/BaldBit/marky/issues)
 
 ## License
 
-MIT
+[MIT](LICENSE)
