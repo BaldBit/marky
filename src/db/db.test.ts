@@ -166,9 +166,10 @@ test('keeps a version of the first text, and then one for every ten minutes of w
 
 test('restores a version, and keeps the text it replaces', async () => {
   const page = await add('a', null, 'old');
+  // Versions are told apart by the time of their edit.
+  await new Promise((resolve) => setTimeout(resolve, 2));
   await db.savePage({ ...page, title: 'b', content: 'new' });
   const [version] = await db.readVersions(page.id);
-  await new Promise((resolve) => setTimeout(resolve, 2));
   await db.restoreVersion(page.id, version.createdAt);
 
   expect(await find(page)).toMatchObject({ title: 'a', content: 'old', revision: 3 });

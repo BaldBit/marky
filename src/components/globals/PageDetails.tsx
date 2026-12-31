@@ -24,6 +24,9 @@ export default function PageDetails({ page, onOpenTag }: Props) {
 
   return (
     <Stack direction="row" flexWrap="wrap" alignItems="center" columnGap={2} rowGap={0.25}>
+      {page.isTemplate && (
+        <Chip size="small" color="primary" variant="outlined" label="Template" title="Listed under New page" />
+      )}
       <Autocomplete
         multiple
         freeSolo

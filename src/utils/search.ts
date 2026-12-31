@@ -8,17 +8,24 @@ const SNIPPET_LENGTH = 180;
 /** Pages are replaced when they change, so a text belongs to its page object for as long as that exists. */
 const texts = new WeakMap<Page, { text: string; lower: string }>();
 
-/** The words of a page as they are read, without link targets and most of the markup. */
+/** The words of markdown as they are read, without link targets and most of the markup. */
+export const toPlainText = (markdown: string) =>
+  markdown
+    .replace(/^([ \t]*>[ \t]*)\[!\w+\][ \t]*$/gm, '$1')
+    .replace(/!?\[([^\]]*)\]\((?:\\.|[^\s()\\]|\([^\s()]*\))*\)/g, '$1')
+    .replace(
+      /^[ \t]*(?:#{1,6}|>|[*_-]{3,}[ \t]*$|(?:[*+-]|\d+[.)])(?=\s)(?: \[[ xX]\])?|\|?(?:[ \t]*:?-+:?[ \t]*\|)+)[ \t]*/gm,
+      ''
+    )
+    .replace(/\*\*|`|\|/g, '')
+    .replace(/\\([!-/:-@[-`{-~])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+
 const getText = (page: Page) => {
   let known = texts.get(page);
   if (!known) {
-    const text = page.content
-      .replace(/!?\[([^\]]*)\]\((?:\\.|[^\s()\\]|\([^\s()]*\))*\)/g, '$1')
-      .replace(/^[ \t]*(?:#{1,6}|>|[*+-](?: \[[ x]\])?|\d+\.|\|?(?:[ \t]*:?-+:?[ \t]*\|)+)[ \t]*/gm, '')
-      .replace(/\*\*|`|\|/g, '')
-      .replace(/\\([!-/:-@[-`{-~])/g, '$1')
-      .replace(/\s+/g, ' ')
-      .trim();
+    const text = toPlainText(page.content);
     known = { text, lower: text.toLowerCase() };
     texts.set(page, known);
   }

@@ -3,7 +3,7 @@ import { Box, ButtonBase, Typography } from '@mui/material';
 import ArticleIcon from '@mui/icons-material/ArticleRounded';
 
 import { useCreatePage } from '@hooks/useCreatePage';
-import { templates } from '@utils/templates';
+import { useTemplates } from '@hooks/useTemplates';
 import { Action } from '@ui/ActionMenu';
 import { tint } from '@ui/theme';
 
@@ -16,9 +16,18 @@ type Props = { spaceId: string; importOptions: ImportOption[]; onPick?: () => vo
 /** Every way to make a page: empty, from a template, or from something that exists. */
 export default function NewPageOptions({ spaceId, importOptions, onPick }: Props) {
   const createPage = useCreatePage();
+  const templates = useTemplates();
   const location = { spaceId, parentId: null };
 
-  const groups: { title: string; options: Option[] }[] = [
+  const toOption = ({ label, detail, Icon, create }: typeof templates[number]) => ({
+    label,
+    detail,
+    icon: <Icon />,
+    onClick: () => createPage(location, create()),
+  });
+  const ownTemplates = templates.filter(({ isOwn }) => isOwn);
+
+  const groups: { title: string; options: Option[]; hint?: string }[] = [
     {
       title: 'Start writing',
       options: [
@@ -28,20 +37,19 @@ export default function NewPageOptions({ spaceId, importOptions, onPick }: Props
           icon: <ArticleIcon />,
           onClick: () => createPage(location),
         },
-        ...templates.map(({ label, detail, Icon, create }) => ({
-          label,
-          detail,
-          icon: <Icon />,
-          onClick: () => createPage(location, create()),
-        })),
+        ...templates.filter(({ isOwn }) => !isOwn).map(toOption),
       ],
+      hint: ownTemplates.length
+        ? undefined
+        : 'To add a template of your own, open the “…” menu of a page and pick “Use as a template”.',
     },
+    ...(ownTemplates.length ? [{ title: 'Your templates', options: ownTemplates.map(toOption) }] : []),
     { title: 'Bring in what you have', options: importOptions.map((option) => ({ icon: null, ...option })) },
   ];
 
   return (
     <>
-      {groups.map(({ title, options }) => (
+      {groups.map(({ title, options, hint }) => (
         <Box key={title} component="section" sx={{ '& + &': { mt: 3 } }}>
           <Typography component="h2" fontWeight={700} mb={1}>
             {title}
@@ -49,7 +57,7 @@ export default function NewPageOptions({ spaceId, importOptions, onPick }: Props
           <Box display="grid" gap={1} gridTemplateColumns={{ sm: '1fr 1fr' }}>
             {options.map(({ label, detail, icon, onClick }, index) => (
               <ButtonBase
-                key={label}
+                key={`${index}-${label}`}
                 autoFocus={!!onPick && title === groups[0].title && index === 0}
                 onClick={() => {
                   onPick?.();
@@ -69,17 +77,22 @@ export default function NewPageOptions({ spaceId, importOptions, onPick }: Props
                 }}
               >
                 {icon}
-                <span>
+                <Box component="span" minWidth={0} sx={{ overflowWrap: 'anywhere' }}>
                   <Typography component="span" display="block" fontWeight={600}>
                     {label}
                   </Typography>
                   <Typography component="span" display="block" variant="body2" color="text.secondary">
                     {detail}
                   </Typography>
-                </span>
+                </Box>
               </ButtonBase>
             ))}
           </Box>
+          {hint && (
+            <Typography variant="body2" color="text.secondary" mt={1}>
+              {hint}
+            </Typography>
+          )}
         </Box>
       ))}
     </>

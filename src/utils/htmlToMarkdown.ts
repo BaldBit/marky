@@ -1,6 +1,7 @@
 import TurndownService from 'turndown';
 
 import { cleanHtml } from './cleanHtml';
+import { NOTE_LABELS, NoteType, toNoteMarker } from './notes';
 
 const turndownService = new TurndownService({ headingStyle: 'atx', codeBlockStyle: 'fenced', emDelimiter: '*' });
 
@@ -33,6 +34,14 @@ turndownService.addRule('codeBlock', {
     const fence = '`'.repeat(longestRun + 1);
 
     return `\n\n${fence}${language}\n${code}\n${fence}\n\n`;
+  },
+});
+
+turndownService.addRule('note', {
+  filter: (node) => node.nodeName === 'BLOCKQUOTE' && (node.dataset.note ?? '') in NOTE_LABELS,
+  replacement: (content, node) => {
+    const text = `${toNoteMarker((node as HTMLElement).dataset.note as NoteType)}\n${content.trim()}`;
+    return `\n\n${text.replace(/^/gm, '> ')}\n\n`;
   },
 });
 

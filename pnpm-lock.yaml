@@ -29,15 +29,24 @@ dependencies:
   '@lexical/link':
     specifier: 0.16.1
     version: 0.16.1
+  '@lexical/list':
+    specifier: 0.16.1
+    version: 0.16.1
   '@lexical/react':
     specifier: 0.16.1
     version: 0.16.1(react-dom@18.3.1)(react@18.3.1)(yjs@13.6.18)
+  '@lexical/rich-text':
+    specifier: 0.16.1
+    version: 0.16.1
   '@lezer/highlight':
     specifier: 1.2.0
     version: 1.2.0
   '@mdxeditor/editor':
     specifier: ^3.8.0
     version: 3.8.0(@codemirror/language@6.10.2)(@lezer/common@1.2.1)(@lezer/highlight@1.2.0)(@types/react-dom@18.3.0)(@types/react@18.3.3)(react-dom@18.3.1)(react@18.3.1)(yjs@13.6.18)
+  '@mermaid-js/tiny':
+    specifier: 12.4.1
+    version: 12.4.1
   '@mui/icons-material':
     specifier: ^5.16.1
     version: 5.16.1(@mui/material@5.16.1)(@types/react@18.3.3)(react@18.3.1)
@@ -3293,6 +3302,11 @@ packages:
     dependencies:
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
+    dev: false
+
+  /@mermaid-js/tiny@12.4.1:
+    resolution: {integrity: sha512-7J/PqHLNKM3ElSIHuhnmGXZ+Qca9OAQVubhKvAD+6Rd+9OM7mdCBPH6uw4/TcmTqRTThIcOxgwl8WEL/WLdDQA==}
+    engines: {node: '>=22.12.0'}
     dev: false
 
   /@mixmark-io/domino@2.2.0:

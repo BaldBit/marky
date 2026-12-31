@@ -35,6 +35,7 @@ import {
 
 import { useStore } from '@store';
 import { Page } from '@type/workspace.types';
+import { DIAGRAM_LANGUAGE } from '@utils/diagrams';
 import { getImagePreview, storeImageFile } from '@utils/images';
 import { count } from '@utils/index';
 import { convertCopiedHtml, hasText } from '@utils/richPaste';
@@ -42,7 +43,11 @@ import { convertCopiedHtml, hasText } from '@utils/richPaste';
 import { documentStyles, readingColumn } from '@ui/theme';
 import { codeMirrorTheme } from '@ui/theme/codeMirror';
 
+import DiagramEditor from './DiagramEditor';
 import EditorToolbar from './EditorToolbar';
+import { insertMenuPlugin } from './InsertMenu';
+import { listItemPlugin } from './ListItemPlugin';
+import { notePlugin } from './NotePlugin';
 import { pageLinkPlugin } from './PageLinkMenu';
 
 import '@mdxeditor/editor/style.css';
@@ -56,6 +61,7 @@ const codeBlockLanguages = {
   html: 'HTML',
   js: 'JavaScript',
   json: 'JSON',
+  [DIAGRAM_LANGUAGE]: 'Diagram',
   python: 'Python',
   ts: 'TypeScript',
 };
@@ -164,6 +170,7 @@ export default function MDEditor({ page, autoFocus }: Props) {
         contentEditableClassName="marky-content"
         markdown={page.content}
         autoFocus={autoFocus}
+        placeholder="Write, or type / to insert a heading, table, note…"
         onChange={(content) => {
           if (hasInput.current) workspace.editPage(page.id, { content });
         }}
@@ -175,6 +182,9 @@ export default function MDEditor({ page, autoFocus }: Props) {
           linkPlugin(),
           linkDialogPlugin(),
           imagePlugin({ imageUploadHandler: handleImage, imagePreviewHandler: getImagePreview }),
+          listItemPlugin(),
+          notePlugin(),
+          insertMenuPlugin(),
           pageLinkPlugin({ page }),
           tablePlugin(),
           lineBreakPlugin(),
@@ -182,7 +192,10 @@ export default function MDEditor({ page, autoFocus }: Props) {
           codeBlockPlugin({
             defaultCodeBlockLanguage: 'txt',
             // Without a fallback, one code block in an unlisted language stops the whole file from opening.
-            codeBlockEditorDescriptors: [{ priority: -1, match: () => true, Editor: CodeMirrorEditor }],
+            codeBlockEditorDescriptors: [
+              { priority: -1, match: () => true, Editor: CodeMirrorEditor },
+              { priority: 1, match: (language) => language === DIAGRAM_LANGUAGE, Editor: DiagramEditor },
+            ],
           }),
           codeMirrorPlugin({ codeBlockLanguages, codeMirrorExtensions: codeMirrorTheme }),
           diffSourcePlugin({ viewMode: 'rich-text', codeMirrorExtensions: codeMirrorTheme }),
@@ -274,6 +287,8 @@ const MDContainer = styled('div')(({ theme }) => ({
     minHeight: '60vh',
     padding: `24px ${readingColumn} 96px`,
     ...documentStyles(theme),
+    // Lines the checkboxes up with their text.
+    '[role="checkbox"]::before, [role="checkbox"]::after': { translate: '0 0.35em' },
     '[class*="codeMirrorWrapper"]': {
       backgroundColor: 'var(--code-background)',
       // Keeps the language menu, which is over the code, off the first line.

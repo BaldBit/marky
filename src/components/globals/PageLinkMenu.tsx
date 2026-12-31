@@ -1,7 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ListItemText, MenuItem, MenuList, Paper, Popper } from '@mui/material';
 import { $createLinkNode } from '@lexical/link';
-import { LexicalTypeaheadMenuPlugin, MenuOption } from '@lexical/react/LexicalTypeaheadMenuPlugin';
 import { addComposerChild$, realmPlugin } from '@mdxeditor/editor';
 import { $createTextNode, TextNode } from 'lexical';
 import uuid from 'short-uuid';
@@ -12,6 +10,8 @@ import { Page } from '@type/workspace.types';
 import { getTitle } from '@utils/index';
 import { getLivePages, getPath } from '@utils/pageTree';
 
+import TypeaheadMenu, { TypeaheadOption } from './TypeaheadMenu';
+
 const MAX_OPTIONS = 8;
 
 /** Matches "[[" and what is typed after it. */
@@ -20,11 +20,9 @@ const findTrigger = (text: string) => {
   return match && { leadOffset: match.index, matchingString: match[1], replaceableString: match[0] };
 };
 
-const getCaretRect = () => window.getSelection()?.getRangeAt(0).getBoundingClientRect() ?? new DOMRect();
-
-class PageOption extends MenuOption {
-  constructor(readonly title: string, readonly path: string, readonly pageId?: string) {
-    super(pageId ?? 'create');
+class PageOption extends TypeaheadOption {
+  constructor(title: string, path: string, readonly pageId?: string) {
+    super(pageId ?? 'create', title, path);
   }
 }
 
@@ -65,49 +63,12 @@ function PageLinkMenu({ page }: { page: Page }) {
   };
 
   return (
-    <LexicalTypeaheadMenuPlugin<PageOption>
+    <TypeaheadMenu
+      label="Link to a page"
       options={options}
-      triggerFn={findTrigger}
+      findTrigger={findTrigger}
       onQueryChange={setQuery}
-      onSelectOption={handleOnSelect}
-      menuRenderFn={(_, { selectedIndex, selectOptionAndCleanUp, setHighlightedIndex }) =>
-        options.length ? (
-          // The library's own position covers the text when the menu opens upwards.
-          <Popper
-            open
-            anchorEl={{ getBoundingClientRect: getCaretRect }}
-            placement="bottom-start"
-            sx={{ zIndex: 'modal' }}
-          >
-            <Paper
-              elevation={8}
-              sx={{ width: 320, maxHeight: 320, overflow: 'auto', my: 0.5, border: 1, borderColor: 'divider' }}
-            >
-              <MenuList dense aria-label="Link to a page">
-                {options.map((option, index) => (
-                  <MenuItem
-                    key={option.key}
-                    ref={option.setRefElement}
-                    selected={index === selectedIndex}
-                    // The focus has to stay in the text.
-                    onMouseDown={(event) => event.preventDefault()}
-                    onMouseEnter={() => setHighlightedIndex(index)}
-                    onClick={() => selectOptionAndCleanUp(option)}
-                    sx={{ display: 'block' }}
-                  >
-                    <ListItemText
-                      primary={option.title}
-                      secondary={option.path}
-                      primaryTypographyProps={{ noWrap: true }}
-                      secondaryTypographyProps={{ noWrap: true }}
-                    />
-                  </MenuItem>
-                ))}
-              </MenuList>
-            </Paper>
-          </Popper>
-        ) : null
-      }
+      onSelect={handleOnSelect}
     />
   );
 }

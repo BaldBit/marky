@@ -78,3 +78,13 @@ test('converts what Word copies, with lists that are written as paragraphs', () 
 test('does not keep links that run scripts', () => {
   expect(htmlToMarkdown('<a href="java&#10;script:alert(1)">x</a>')).toBe('x');
 });
+
+test('turns Confluence panels into the matching notes', () => {
+  const panel = (kind: string) =>
+    `<div class="confluence-information-macro confluence-information-macro-${kind}"><p>a</p><ul><li>b</li></ul></div>`;
+
+  expect(htmlToMarkdown(panel('tip'))).toBe('> [!TIP]\n> a\n> \n> * b');
+  expect(htmlToMarkdown(panel('note'))).toContain('[!WARNING]');
+  expect(htmlToMarkdown(panel('warning'))).toContain('[!CAUTION]');
+  expect(htmlToMarkdown(panel('information'))).toContain('[!NOTE]');
+});

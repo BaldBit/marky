@@ -127,6 +127,7 @@ export const parseBackup = (file: Uint8Array): BackupData => {
       tags: item.optionalTexts('tags'),
       source: item.optionalText('source') ?? undefined,
       isFavourite: item.flag('isFavourite'),
+      isTemplate: item.flag('isTemplate'),
     }));
 
     checkUnique([...spaces, ...pages].map((item) => item.id));

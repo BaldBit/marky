@@ -1,48 +1,52 @@
+import urbanistUrl from '@fontsource-variable/urbanist/files/urbanist-latin-wght-normal.woff2?url';
+import urbanistExtUrl from '@fontsource-variable/urbanist/files/urbanist-latin-ext-wght-normal.woff2?url';
+
 import { Page, Space, StoredImage } from '@type/workspace.types';
 
+import { renderDiagram } from './diagrams';
 import { downloadZip, Files, getPagePaths, readImagesOf, toFiles, toRelativeUrl } from './exportFiles';
 import { getTitle } from './index';
 import { getAncestors, getChildren } from './pageTree';
-import { renderMarkdown } from './renderMarkdown';
-
-const STYLE = `*{box-sizing:border-box}
-body{margin:0;display:flex;min-height:100vh;font:16px/1.6 system-ui,sans-serif;color:#1f2933;background:#fff}
-a{color:#00796b}
-nav{flex:0 0 280px;padding:24px 16px;background:#f1f8f7;overflow-wrap:anywhere}
-nav>a{font-weight:700;color:inherit;text-decoration:none}
-ul.pages{list-style:none;margin:8px 0 0;padding:0}
-ul.pages ul.pages{margin:0;padding-left:16px}
-.pages a{display:block;padding:3px 8px;border-radius:6px;color:inherit;text-decoration:none}
-.pages a:hover{background:#d9eeeb}
-.pages a[aria-current]{background:#00897b;color:#fff}
-main{flex:1;min-width:0;max-width:900px;padding:32px 40px 64px;overflow-wrap:break-word}
-.details{color:#5b6770;font-size:14px;margin-bottom:24px}
-h1,h2,h3,h4{line-height:1.25}
-img,video{max-width:100%;height:auto}
-pre{padding:12px 16px;background:#f5f5f5;border-radius:8px;overflow:auto}
-code{font-family:ui-monospace,monospace;font-size:.9em}
-blockquote{margin:16px 0;padding-left:16px;border-left:4px solid #b2dfdb;color:#475}
-main table{display:block;overflow-x:auto;border-collapse:collapse}
-th,td{padding:6px 12px;border:1px solid #cfd8dc;text-align:left}
-@media(max-width:700px){body{display:block}main{padding:24px 16px}}
-@media print{nav{display:none}}
-`;
+import { findDiagrams, renderMarkdown } from './renderMarkdown';
+import { SEARCH_SCRIPT, SEARCH_SCRIPT_HASH, toSearchIndex } from './websiteSearch';
+import { WEBSITE_STYLE } from './websiteStyle';
 
 const escapeHtml = (text: string) =>
   text.replace(/[&<>"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[char]!));
 
 const isWebAddress = (text: string) => /^https?:\/\//i.test(text);
 
-const toHtml = (markdown: string) => {
+/** The drawings of diagrams, by their text. */
+type Diagrams = Map<string, string>;
+
+const toHtml = (markdown: string, diagrams: Diagrams) => {
   const container = document.createElement('div');
   container.append(renderMarkdown(markdown));
   // Pages that are not part of the site. The others got the address of their file.
   container.querySelectorAll('a[href^="#/page/"]').forEach((link) => link.replaceWith(...link.childNodes));
+  findDiagrams(container).forEach(({ block, code }) => {
+    const svg = diagrams.get(code);
+    if (!svg) return;
+    const figure = document.createElement('div');
+    figure.className = 'diagram';
+    figure.innerHTML = svg;
+    block.replaceWith(figure);
+  });
+  // Only used to find the diagrams. One with a mistake stays text.
+  container.querySelectorAll('[data-diagram]').forEach((element) => element.removeAttribute('data-diagram'));
   return container.innerHTML;
 };
 
-/** Lays out a space as web pages that work from any folder, server or disk, and need no scripts. */
-export const toWebsiteFiles = (space: Space, pages: Page[], images: StoredImage[]): Files => {
+/**
+ * Lays out a space as web pages that work from any folder, server or disk. Only the search page has a script, and the
+ * browser is told to run no other.
+ */
+export const toWebsiteFiles = (
+  space: Space,
+  pages: Page[],
+  images: StoredImage[],
+  diagrams: Diagrams = new Map()
+): Files => {
   // In a folder of their own, so that no page takes the place of the index.
   const paths = getPagePaths(pages, space.id, 'pages/', 'html');
   const children = getChildren(pages, space.id);
@@ -60,11 +64,24 @@ export const toWebsiteFiles = (space: Space, pages: Page[], images: StoredImage[
     return renderLevel(null);
   };
 
-  const renderPage = (path: string, title: string, nav: string, main: string) => `<!doctype html>
+  const renderNav = (path: string, tree = '') => {
+    const link = (target: string, text: string, className = '') =>
+      `<a${className} href="${toRelativeUrl(path, target)}"${
+        path === target ? ' aria-current="page"' : ''
+      }>${text}</a>`;
+    const menu = tree && `<input type="checkbox" id="menu"><label for="menu">Pages</label>${tree}`;
+
+    return `<nav aria-label="Pages">${link('index.html', escapeHtml(space.name), ' class="home"')}${link(
+      'search.html',
+      'Search'
+    )}${menu}</nav>\n`;
+  };
+
+  const renderPage = (path: string, title: string, nav: string, main: string, script = "'none'") => `<!doctype html>
 <html lang="${document.documentElement.lang}">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="script-src ${script}; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
 <link rel="stylesheet" href="${toRelativeUrl(path, 'style.css')}">
@@ -81,7 +98,6 @@ ${main}
   const files = toFiles(paths, images, (page, content, path) => {
     // The whole tree on every page would make the site of a large space huge.
     const open = new Set([page, ...getAncestors(pages, page)].map((item) => item.id));
-    const home = `<a href="${toRelativeUrl(path, 'index.html')}">${escapeHtml(space.name)}</a>`;
     const { source, tags = [] } = page;
     const details = [
       `Updated ${new Date(page.updatedAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}`,
@@ -98,20 +114,70 @@ ${main}
     return renderPage(
       path,
       getTitle(page),
-      `<nav aria-label="Pages">${home}${renderTree(path, open, page.id)}</nav>\n`,
-      `<div class="details">${details.join(' · ')}</div>\n${toHtml(content)}`
+      renderNav(path, renderTree(path, open, page.id)),
+      `<div class="details">${details.join('<br>')}</div>\n${toHtml(content, diagrams)}`
     );
   });
 
   return {
-    'index.html': renderPage('index.html', space.name, '', renderTree('index.html', { has: () => true })),
-    'style.css': STYLE,
+    'index.html': renderPage(
+      'index.html',
+      space.name,
+      renderNav('index.html'),
+      renderTree('index.html', { has: () => true })
+    ),
+    'search.html': renderPage(
+      'search.html',
+      'Search',
+      renderNav('search.html'),
+      `<input type="search" aria-label="Search ${escapeHtml(space.name)}" placeholder="Search" autofocus>
+<p id="status" role="status"></p>
+<ul id="results"></ul>
+<script type="application/json" id="index">${toSearchIndex(paths, (path) =>
+        toRelativeUrl('search.html', path)
+      )}</script>
+<script>${SEARCH_SCRIPT}</script>`,
+      `'${SEARCH_SCRIPT_HASH}'`
+    ),
+    'style.css': WEBSITE_STYLE,
     ...files,
   };
 };
 
-export const exportWebsite = async (space: Space, pages: Page[]) =>
+const drawDiagrams = async (pages: Page[]) => {
+  const diagrams: Diagrams = new Map();
+  for (const { code } of pages.flatMap((page) => findDiagrams(renderMarkdown(page.content)))) {
+    const svg = diagrams.has(code) ? undefined : await renderDiagram(code, false).catch(() => undefined);
+    if (svg) diagrams.set(code, svg);
+  }
+  return diagrams;
+};
+
+/** Without the font files, the site uses the font of the device. */
+const readFont = async (url: string) => {
+  try {
+    const response = await fetch(url);
+    return response.ok ? new Uint8Array(await response.arrayBuffer()) : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+export const exportWebsite = async (space: Space, pages: Page[]) => {
+  const own = pages.filter((page) => page.spaceId === space.id);
+  const [images, diagrams, font, fontExt] = await Promise.all([
+    readImagesOf(own),
+    drawDiagrams(own),
+    readFont(urbanistUrl),
+    readFont(urbanistExtUrl),
+  ]);
+
   downloadZip(
-    toWebsiteFiles(space, pages, await readImagesOf(pages.filter((page) => page.spaceId === space.id))),
+    {
+      ...toWebsiteFiles(space, pages, images, diagrams),
+      ...(font && { 'fonts/urbanist.woff2': font }),
+      ...(fontExt && { 'fonts/urbanist-ext.woff2': fontExt }),
+    },
     `${space.name} website`
   );
+};

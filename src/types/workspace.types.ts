@@ -26,10 +26,12 @@ export type Page = {
   /** Where the content came from, as an address or in words. */
   source?: string;
   isFavourite?: boolean;
+  /** Whether new pages can start as a copy of this one. */
+  isTemplate?: boolean;
 };
 
 /** What is known about a page besides its title and content. */
-export type PageDetails = Pick<Page, 'tags' | 'source' | 'isFavourite'>;
+export type PageDetails = Pick<Page, 'tags' | 'source' | 'isFavourite' | 'isTemplate'>;
 
 export type Original = { pageId: string; content: string };
 

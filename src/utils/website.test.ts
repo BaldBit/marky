@@ -1,9 +1,12 @@
+import { createHash } from 'node:crypto';
+
 import { expect, test } from 'vitest';
 
 import { Page } from '@type/workspace.types';
 
 import { findExcessVersions } from './versions';
 import { toWebsiteFiles } from './website';
+import { SEARCH_SCRIPT, SEARCH_SCRIPT_HASH } from './websiteSearch';
 
 const page = (id: string, title: string, parentId: string | null, content = ''): Page => ({
   id,
@@ -28,7 +31,7 @@ test('makes a website with links and images that work from any folder', () => {
   const files = toWebsiteFiles(space, pages, [image]);
 
   expect(Object.keys(files).sort()).toEqual(
-    ['images/i.png', 'index.html', 'pages/index.html', 'pages/index/Q & A-.html', 'style.css'].sort()
+    ['images/i.png', 'index.html', 'pages/index.html', 'pages/index/Q & A-.html', 'search.html', 'style.css'].sort()
   );
   expect(files['index.html']).toContain('<title>My &lt;space&gt;</title>');
   expect(files['index.html']).toContain('<a href="pages/index/Q%20%26%20A-.html">Q &amp; A?</a>');
@@ -54,6 +57,29 @@ test('does not publish anything that runs', () => {
   const main = html.slice(html.indexOf('<main>'));
 
   expect(main).not.toMatch(/<script|onerror|href="javascript|<iframe|<style|<meta|<b>/);
+});
+
+test('draws diagrams and notes, and leaves a diagram with a mistake as text', () => {
+  const content = '> [!TIP]\n> Do *this*\n\n```mermaid\nA\n```\n\n```mermaid\nB\n```';
+  const files = toWebsiteFiles(space, [page('a', 'a', null, content)], [], new Map([['A\n', '<svg></svg>']]));
+
+  expect(files['pages/a.html']).toContain('<blockquote data-note="tip">\n<p>Do <em>this</em></p>');
+  expect(files['pages/a.html']).toContain('<div class="diagram"><svg></svg></div>');
+  expect(files['pages/a.html']).toContain('<pre><code>B\n</code></pre>');
+});
+
+test('has a search page that runs only its own script', () => {
+  const files = toWebsiteFiles(space, [page('a', '</script><b>', null, '**some** text')], []);
+  const html = files['search.html'] as string;
+  const document = new DOMParser().parseFromString(html, 'text/html');
+  const [index, script] = Array.from(document.querySelectorAll('script'), (element) => element.textContent!);
+
+  expect(JSON.parse(index)).toEqual([
+    { title: '</script><b>', tags: '', text: 'some text', url: 'pages/--script--b-.html' },
+  ]);
+  expect(script).toBe(SEARCH_SCRIPT);
+  expect(SEARCH_SCRIPT_HASH).toBe(`sha256-${createHash('sha256').update(script).digest('base64')}`);
+  expect(html).toContain(`script-src '${SEARCH_SCRIPT_HASH}'`);
 });
 
 test('thins out old versions, but keeps every one of the last day', () => {

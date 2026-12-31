@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Box, Button, Stack, Typography } from '@mui/material';
 
 import { useStore } from '@store';
 import { OpenPage } from '@store/reducer';
+import { EditorViewContext } from '@hooks/useEditorView';
 import { TRASH_URL } from '@hooks/useRoute';
 import { isLive } from '@utils/pageTree';
 
@@ -33,14 +34,19 @@ function LivePage({ page, onOpenTag }: { page: OpenPage; onOpenTag: Props['onOpe
   // Decided once, so that the focus does not move while the first words are typed.
   const [isNew] = useState(!page.title && !page.content);
 
+  const [isMarkdown, setIsMarkdown] = useState(false);
+  const editorView = useMemo(() => ({ isMarkdown, setIsMarkdown }), [isMarkdown]);
+
   return (
-    <Stack height="100%">
-      <PageBar page={page} />
-      {/* The padding keeps the line with the cursor from scrolling under the toolbar. */}
-      <Box minHeight={0} flexGrow={1} overflow="auto" sx={{ scrollPaddingTop: 64 }}>
-        <PageHeader page={page} isNew={isNew} onOpenTag={onOpenTag} />
-        <MDEditor key={page.loads} page={page} autoFocus={!isNew} />
-      </Box>
-    </Stack>
+    <EditorViewContext.Provider value={editorView}>
+      <Stack height="100%">
+        <PageBar page={page} />
+        {/* The padding keeps the line with the cursor from scrolling under the toolbar. */}
+        <Box minHeight={0} flexGrow={1} overflow="auto" sx={{ scrollPaddingTop: 64 }}>
+          <PageHeader page={page} isNew={isNew} onOpenTag={onOpenTag} />
+          <MDEditor key={page.loads} page={page} autoFocus={!isNew} />
+        </Box>
+      </Stack>
+    </EditorViewContext.Provider>
   );
 }

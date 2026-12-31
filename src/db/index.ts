@@ -212,8 +212,8 @@ export const savePage = (page: Page) =>
 export const updateDetails = (id: string, details: PageDetails) =>
   transact('readwrite', async (tx) => {
     const page = requirePage(await readWorkspace(tx), id);
-    // Being a favourite says nothing about the page itself.
-    const updatedAt = 'isFavourite' in details ? page.updatedAt : Date.now();
+    // Being a favourite or a template says nothing about the page itself.
+    const updatedAt = 'isFavourite' in details || 'isTemplate' in details ? page.updatedAt : Date.now();
 
     return write(tx, { pages: [{ ...page, ...details, updatedAt }] });
   });

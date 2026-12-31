@@ -5,9 +5,10 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineRounded';
 import HomeIcon from '@mui/icons-material/HomeRounded';
 import SearchIcon from '@mui/icons-material/SearchRounded';
 import SettingsIcon from '@mui/icons-material/SettingsRounded';
+import TasksIcon from '@mui/icons-material/ChecklistRounded';
 
 import { useBackup } from '@hooks/useBackup';
-import { spaceUrl, TRASH_URL } from '@hooks/useRoute';
+import { Route, spaceUrl, TASKS_URL, TRASH_URL } from '@hooks/useRoute';
 import { Page, Space } from '@type/workspace.types';
 import Logo from '@ui/Logo';
 import NavRow from '@ui/NavRow';
@@ -24,7 +25,7 @@ type Props = ColorModeProps & {
   favourites: Page[];
   currentPageId?: string;
   isEmpty: boolean;
-  isTrashOpen: boolean;
+  view: Route['view'];
   onSearch: () => void;
   onNewPage: () => void;
 };
@@ -34,7 +35,7 @@ export default function Sidebar({
   favourites,
   currentPageId,
   isEmpty,
-  isTrashOpen,
+  view,
   onSearch,
   onNewPage,
   ...colorModeProps
@@ -69,9 +70,12 @@ export default function Sidebar({
         </NavRow>
         <NavRow
           href={space ? spaceUrl(space.id) : '#/'}
-          aria-current={!currentPageId && !isTrashOpen ? 'page' : undefined}
+          aria-current={view === 'home' || view === 'space' ? 'page' : undefined}
         >
           <HomeIcon fontSize="small" /> Home
+        </NavRow>
+        <NavRow href={TASKS_URL} aria-current={view === 'tasks' ? 'page' : undefined}>
+          <TasksIcon fontSize="small" /> Tasks
         </NavRow>
       </Stack>
       <Box flexGrow={1} minHeight={0} overflow="auto" px={1.5} py={1}>
@@ -80,6 +84,17 @@ export default function Sidebar({
           <>
             <Typography variant="body2" fontWeight={600} px={1.5} mb={0.5} sx={{ opacity: 0.8 }}>
               Pages
+              <Box
+                component="span"
+                sx={{
+                  fontWeight: 400,
+                  display: 'none',
+                  '@media (hover: none)': { display: isEmpty ? 'none' : 'inline' },
+                }}
+              >
+                {' '}
+                (hold one to move it)
+              </Box>
             </Typography>
             {isEmpty && (
               <Typography variant="body2" px={1.5} py={0.5}>
@@ -99,7 +114,7 @@ export default function Sidebar({
             </Button>
           </Alert>
         )}
-        <NavRow href={TRASH_URL} aria-current={isTrashOpen ? 'page' : undefined}>
+        <NavRow href={TRASH_URL} aria-current={view === 'trash' ? 'page' : undefined}>
           <DeleteOutlineIcon fontSize="small" /> Trash
         </NavRow>
         <NavRow onClick={() => setIsInSettings(true)}>

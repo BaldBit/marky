@@ -13,7 +13,7 @@ const today = () => {
 const table = (...columns: string[]) =>
   [columns, columns.map(() => '---'), columns.map(() => ' ')].map((row) => `| ${row.join(' | ')} |`).join('\n');
 
-type Template = { label: string; detail: string; Icon: typeof GroupsIcon; create: () => NewPage };
+export type Template = { label: string; detail: string; Icon: typeof GroupsIcon; create: () => NewPage };
 
 export const templates: Template[] = [
   {

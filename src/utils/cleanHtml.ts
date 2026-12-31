@@ -90,7 +90,13 @@ const nestLists = (root: Element) =>
   });
 
 const convertConfluence = (root: Element) => {
-  select(root, '.confluence-information-macro, .panel:not(.code)').forEach((panel) => rename(panel, 'blockquote'));
+  select(root, '.confluence-information-macro').forEach((panel) => {
+    const [, kind] = /confluence-information-macro-(note|tip|warning)/.exec(panel.className) ?? [];
+    // Confluence calls its yellow panel a note, and its red one a warning.
+    const type = { note: 'warning', tip: 'tip', warning: 'caution' }[kind] ?? 'note';
+    rename(panel, 'blockquote').dataset.note = type;
+  });
+  select(root, '.panel:not(.code)').forEach((panel) => rename(panel, 'blockquote'));
   select(root, '.codeHeader').forEach((header) => rename(header, 'p'));
   select(root, 'img.emoticon').forEach((image) =>
     image.replaceWith(image.getAttribute('data-emoji-fallback') ?? image.getAttribute('alt') ?? '')

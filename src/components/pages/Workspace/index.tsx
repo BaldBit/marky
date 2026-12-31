@@ -17,6 +17,7 @@ import PageView from '@globals/PageView';
 import SearchDialog from '@globals/SearchDialog';
 import Sidebar from '@globals/Sidebar';
 import SpaceHome from '@globals/SpaceHome';
+import TasksView from '@globals/TasksView';
 import TrashView from '@globals/TrashView';
 import Shell from '@layouts/Shell';
 
@@ -103,7 +104,7 @@ export default function WorkspacePage(colorModeProps: ColorModeProps) {
               favourites={favourites}
               currentPageId={pageId}
               isEmpty={isEmpty}
-              isTrashOpen={route.view === 'trash'}
+              view={route.view}
               onSearch={() => setSearchTags([])}
               onNewPage={openDialog}
               {...colorModeProps}
@@ -116,7 +117,8 @@ export default function WorkspacePage(colorModeProps: ColorModeProps) {
           )}
           {pageId && <PageView key={pageId} pageId={pageId} onOpenTag={(tag) => setSearchTags([tag])} />}
           {route.view === 'trash' && <TrashView />}
-          {!pageId && route.view !== 'trash' && (
+          {route.view === 'tasks' && <TasksView space={space} />}
+          {(route.view === 'home' || route.view === 'space') && (
             <SpaceHome space={space} isEmpty={isEmpty} recentPages={recentPages} importOptions={importOptions} />
           )}
         </Shell>

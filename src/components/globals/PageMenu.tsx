@@ -7,13 +7,14 @@ import EditIcon from '@mui/icons-material/EditOutlined';
 import HistoryIcon from '@mui/icons-material/HistoryRounded';
 import InfoIcon from '@mui/icons-material/InfoOutlined';
 import OriginalIcon from '@mui/icons-material/InsertDriveFileOutlined';
+import TemplateIcon from '@mui/icons-material/DashboardCustomizeOutlined';
 import StarIcon from '@mui/icons-material/StarBorderRounded';
 
 import { useStore } from '@store';
 import { OpenPage } from '@store/reducer';
 import { useCreatePage } from '@hooks/useCreatePage';
 import { getTitle } from '@utils/index';
-import ActionMenu from '@ui/ActionMenu';
+import ActionMenu, { Action } from '@ui/ActionMenu';
 import NameDialog from '@ui/NameDialog';
 
 import HistoryDialog from './HistoryDialog';
@@ -21,9 +22,13 @@ import MovePageDialog from './MovePageDialog';
 import OriginalFileDialog from './OriginalFileDialog';
 import PageDetailsDialog from './PageDetailsDialog';
 
-type Props = { page: OpenPage };
+type Props = {
+  page: OpenPage;
+  /** Shown first, for what only applies to the page that is open. */
+  extraActions?: Action[];
+};
 
-export default function PageMenu({ page }: Props) {
+export default function PageMenu({ page, extraActions = [] }: Props) {
   const { workspace } = useStore();
   const createPage = useCreatePage();
   const [dialog, setDialog] = useState<'rename' | 'move' | 'history' | 'details' | 'original' | null>(null);
@@ -33,11 +38,23 @@ export default function PageMenu({ page }: Props) {
     if (await workspace.trashPage(page.id)) workspace.notify('success', `“${getTitle(page)}” was moved to the trash`);
   };
 
+  const handleOnToggleTemplate = async () => {
+    const isTemplate = !page.isTemplate;
+    if (!(await workspace.updateDetails(page.id, { isTemplate }))) return;
+    workspace.notify(
+      'success',
+      isTemplate
+        ? `“${getTitle(page)}” is now listed under New page. Changes to it apply to the next page you make.`
+        : `“${getTitle(page)}” is no longer a template`
+    );
+  };
+
   return (
     <>
       <ActionMenu
         label={`Actions for ${getTitle(page)}`}
         actions={[
+          ...extraActions,
           {
             label: 'Add a page inside',
             icon: <AddIcon fontSize="small" />,
@@ -50,6 +67,11 @@ export default function PageMenu({ page }: Props) {
             label: page.isFavourite ? 'Remove from favourites' : 'Add to favourites',
             icon: <StarIcon fontSize="small" />,
             onClick: () => workspace.updateDetails(page.id, { isFavourite: !page.isFavourite }),
+          },
+          {
+            label: page.isTemplate ? 'Stop using as a template' : 'Use as a template',
+            icon: <TemplateIcon fontSize="small" />,
+            onClick: handleOnToggleTemplate,
             divider: true,
           },
           { label: 'History', icon: <HistoryIcon fontSize="small" />, onClick: () => setDialog('history') },

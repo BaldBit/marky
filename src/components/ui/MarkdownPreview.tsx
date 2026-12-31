@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { Box } from '@mui/material';
+import { Box, useTheme } from '@mui/material';
 
+import { renderDiagram } from '@utils/diagrams';
 import { getImagePreview } from '@utils/images';
-import { renderMarkdown } from '@utils/renderMarkdown';
+import { findDiagrams, renderMarkdown } from '@utils/renderMarkdown';
 
 import { documentStyles } from './theme';
 
@@ -11,14 +12,26 @@ type Props = { markdown: string };
 /** Shows markdown as it reads, without an editor. */
 export default function MarkdownPreview({ markdown }: Props) {
   const container = useRef<HTMLDivElement>(null);
+  const isDark = useTheme().palette.mode === 'dark';
 
   useEffect(() => {
     const content = renderMarkdown(markdown);
     content.querySelectorAll('img').forEach(async (image) => {
       image.src = await getImagePreview(image.getAttribute('src') ?? '');
     });
+    findDiagrams(content).forEach(({ block, code }) =>
+      renderDiagram(code, isDark).then(
+        (svg) => {
+          const diagram = document.createElement('div');
+          diagram.innerHTML = svg;
+          block.replaceWith(diagram);
+        },
+        // One with a mistake stays text.
+        () => undefined
+      )
+    );
     container.current!.replaceChildren(content);
-  }, [markdown]);
+  }, [markdown, isDark]);
 
   return (
     <Box

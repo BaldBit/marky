@@ -4,6 +4,7 @@ import { Page } from '@type/workspace.types';
 
 import { getLivePages } from './pageTree';
 import { searchPages } from './search';
+import { findTasks, setTaskDone } from './tasks';
 
 const page = (id: string, content = '', changes: Partial<Page> = {}): Page => ({
   id,
@@ -73,4 +74,21 @@ test('searches thousands of long pages quickly', () => {
 
   expect(find(pages, 'lorem 2999')).toEqual(['p2999']);
   expect(performance.now() - start).toBeLessThan(500);
+});
+
+test('finds the tasks of a page, and ticks the right one', () => {
+  const markdown = '* [ ] **one**\n  * [x] two\n\n```\n* [ ] code\n```\n\n1. [ ] [three](https://a.b)\n* [ ] one';
+  const tasks = findTasks(markdown);
+
+  expect(tasks.map(({ text, isDone }) => [text, isDone])).toEqual([
+    ['one', false],
+    ['two', true],
+    ['three', false],
+    ['one', false],
+  ]);
+  expect(setTaskDone(markdown, tasks[3], true)).toBe(
+    markdown.replace(/one$/, 'one').replace(/\* \[ \] one$/, '* [x] one')
+  );
+  expect(setTaskDone(markdown, tasks[1], false)).toBe(markdown.replace('[x]', '[ ]'));
+  expect(setTaskDone('moved\n' + markdown, tasks[0], true)).toBeUndefined();
 });

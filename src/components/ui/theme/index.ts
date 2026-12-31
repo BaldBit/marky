@@ -1,6 +1,8 @@
 import { alpha, createTheme, Theme } from '@mui/material';
 import { teal } from '@mui/material/colors';
 
+import { NOTE_COLORS, NOTE_LABELS, NoteType } from '@utils/notes';
+
 /** A shade of the text color, so that it shows on the teal frame as well as on the page. */
 export const tint = (percent: number) => `color-mix(in srgb, currentColor ${percent}%, transparent)`;
 
@@ -74,6 +76,30 @@ const createAppTheme = (mode: 'light' | 'dark') => {
 export const lightTheme = createAppTheme('light');
 export const darkTheme = createAppTheme('dark');
 
+/** Quotes that are colored notes: a tinted box with the kind of note above the text. */
+const getNoteStyles = ({ palette }: Theme) =>
+  Object.fromEntries(
+    Object.entries(NOTE_LABELS).map(([type, label]) => {
+      const [light, dark] = NOTE_COLORS[type as NoteType];
+      const accent = palette.mode === 'dark' ? dark : light;
+
+      return [
+        `& blockquote[data-note="${type}"]`,
+        {
+          padding: '12px 16px',
+          border: 0,
+          borderLeft: `4px solid ${accent}`,
+          borderRadius: 8,
+          color: 'inherit',
+          backgroundColor: alpha(accent, 0.1),
+          '&::before': { content: `"${label}"`, display: 'block', fontWeight: 700, color: accent },
+          '& > :first-child': { marginTop: 4 },
+          '& > :last-child': { marginBottom: 0 },
+        },
+      ];
+    })
+  );
+
 /** How the text of a page looks, in the editor and in previews. */
 export const documentStyles = (theme: Theme) => ({
   fontSize: '1.0625rem',
@@ -94,4 +120,5 @@ export const documentStyles = (theme: Theme) => ({
     color: theme.palette.text.secondary,
   },
   '& hr': { border: 0, borderTop: `1px solid ${theme.palette.divider}`, margin: '2em 0' },
+  ...getNoteStyles(theme),
 });

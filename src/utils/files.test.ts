@@ -23,13 +23,20 @@ const page = (id: string, title = id, parentId: string | null = null, content = 
   tags: undefined,
   source: undefined,
   isFavourite: false,
+  isTemplate: false,
 });
 
 const data: BackupData = {
   spaces: [{ id: 's', name: 'S', position: 0, deletedAt: undefined }],
   pages: [
     { ...page('a'), hasOriginal: true },
-    { ...page('b', 'b', 'a', '[a](#/page/a)'), tags: ['x'], source: 'https://a.b', isFavourite: true },
+    {
+      ...page('b', 'b', 'a', '[a](#/page/a)'),
+      tags: ['x'],
+      source: 'https://a.b',
+      isFavourite: true,
+      isTemplate: true,
+    },
   ],
   originals: [{ pageId: 'a', content: '<p>a</p>' }],
   images: [{ id: 'i', name: 'x.png', type: 'image/png', data: new Uint8Array([1, 2, 3]), createdAt: 1 }],
@@ -179,7 +186,7 @@ test('imports a Confluence export with its hierarchy, order, code and images', a
     ['Home', 'Zed'],
     ['Home', 'Alpha'],
   ]);
-  expect(result[0][2]).toBe('> Note');
+  expect(result[0][2]).toBe('> [!NOTE]\n> Note');
   expect(result[1][2]).toBe('```java\nint a;\n```\n\n![](image:9.png)\n\n* [x] done');
   expect(result[2][2]).toBe('See [Zed](page:Zed)');
 });
