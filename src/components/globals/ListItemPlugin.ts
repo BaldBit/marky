@@ -4,7 +4,7 @@ import { addExportVisitor$, addImportVisitor$, realmPlugin } from '@mdxeditor/ed
 
 type Block = { type: string; checked?: boolean | null; spread?: boolean; children: Block[] };
 
-const BLOCKS = ['blockquote', 'code', 'heading', 'list', 'table', 'thematicBreak'];
+const BLOCKS = ['blockquote', 'code', 'heading', 'list', 'section', 'table', 'thematicBreak'];
 
 /**
  * Keeps what else a list item holds besides one line of text, such as code or a second paragraph. The editor's own

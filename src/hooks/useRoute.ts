@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-export type Route = { view: 'home' | 'trash' | 'tasks' } | { view: 'page' | 'space'; id: string };
+export type Route = { view: 'home' | 'trash' | 'tasks' | 'board' } | { view: 'page' | 'space'; id: string };
 
 const subscribe = (onChange: () => void) => {
   window.addEventListener('hashchange', onChange);
@@ -10,7 +10,7 @@ const subscribe = (onChange: () => void) => {
 const parseRoute = (hash: string): Route => {
   const [, view, id] = hash.split('/');
 
-  if (view === 'trash' || view === 'tasks') return { view };
+  if (view === 'trash' || view === 'tasks' || view === 'board') return { view };
   if ((view === 'page' || view === 'space') && id) return { view, id };
   return { view: 'home' };
 };
@@ -22,6 +22,7 @@ export { pageLink as pageUrl } from '@utils/links';
 export const spaceUrl = (id: string) => `#/space/${id}`;
 export const TRASH_URL = '#/trash';
 export const TASKS_URL = '#/tasks';
+export const BOARD_URL = '#/board';
 
 export const navigate = (url: string) => {
   window.location.hash = url;

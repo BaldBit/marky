@@ -5,13 +5,16 @@ import SearchIcon from '@mui/icons-material/SearchRounded';
 
 import { useStore } from '@store';
 import { LAST_SPACE_KEY } from '@constants/index';
+import { FocusModeContext } from '@hooks/useFocusMode';
 import { useLocalStorage } from '@hooks/useLocalStorage';
 import { useRecentPages } from '@hooks/useRecentPages';
 import { useRoute } from '@hooks/useRoute';
 import { getTitle } from '@utils/index';
 import { getLivePages, liveSpaces } from '@utils/pageTree';
 import { ColorModeProps } from '@globals/ColorModeSwitch';
+import BoardView from '@globals/BoardView';
 import CreatePage from '@globals/CreatePage';
+import LinkPreview from '@globals/LinkPreview';
 import Notice from '@globals/Notice';
 import PageView from '@globals/PageView';
 import SearchDialog from '@globals/SearchDialog';
@@ -31,6 +34,10 @@ export default function WorkspacePage(colorModeProps: ColorModeProps) {
   const recentPages = useRecentPages(pageId);
   // The tags to start the search with, or null while it is closed.
   const [searchTags, setSearchTags] = useState<string[] | null>(null);
+  // Only a page can be alone on the screen.
+  const [isFocusWanted, setIsFocused] = useState(false);
+  const isFocused = isFocusWanted && !!pageId;
+  const focusMode = useMemo(() => ({ isFocused, setIsFocused }), [isFocused]);
   const livePages = useMemo(() => getLivePages({ spaces, pages }), [spaces, pages]);
   const favourites = livePages
     .filter((page) => page.isFavourite)
@@ -64,6 +71,26 @@ export default function WorkspacePage(colorModeProps: ColorModeProps) {
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, []);
 
+  useEffect(() => {
+    if (!pageId) setIsFocused(false);
+  }, [pageId]);
+
+  useEffect(() => {
+    if (!isFocused) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      // Menus and dialogs close first.
+      if (
+        event.key === 'Escape' &&
+        !event.defaultPrevented &&
+        !document.querySelector('.MuiModal-root:not(.MuiModal-hidden)')
+      ) {
+        setIsFocused(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [isFocused]);
+
   if (status !== 'ready') {
     return (
       <Stack height="100%" alignItems="center" justifyContent="center" p={4} color="common.white">
@@ -82,47 +109,52 @@ export default function WorkspacePage(colorModeProps: ColorModeProps) {
   const isEmpty = !space || !livePages.some((page) => page.spaceId === space.id);
 
   return (
-    <CreatePage space={space}>
-      {({ openDialog, importOptions }) => (
-        <Shell
-          location={window.location.hash}
-          topBarAction={
-            <>
-              <IconButton color="inherit" aria-label="Search" onClick={() => setSearchTags([])}>
-                <SearchIcon />
-              </IconButton>
-              {space && (
-                <IconButton color="inherit" aria-label="New page" onClick={openDialog}>
-                  <AddIcon />
+    <FocusModeContext.Provider value={focusMode}>
+      <CreatePage space={space}>
+        {({ openDialog, importOptions }) => (
+          <Shell
+            location={window.location.hash}
+            isFocused={isFocused}
+            topBarAction={
+              <>
+                <IconButton color="inherit" aria-label="Search" onClick={() => setSearchTags([])}>
+                  <SearchIcon />
                 </IconButton>
-              )}
-            </>
-          }
-          sidebar={
-            <Sidebar
-              space={space}
-              favourites={favourites}
-              currentPageId={pageId}
-              isEmpty={isEmpty}
-              view={route.view}
-              onSearch={() => setSearchTags([])}
-              onNewPage={openDialog}
-              {...colorModeProps}
-            />
-          }
-        >
-          <Notice />
-          {searchTags && (
-            <SearchDialog recentPages={recentPages} initialTags={searchTags} onClose={() => setSearchTags(null)} />
-          )}
-          {pageId && <PageView key={pageId} pageId={pageId} onOpenTag={(tag) => setSearchTags([tag])} />}
-          {route.view === 'trash' && <TrashView />}
-          {route.view === 'tasks' && <TasksView space={space} />}
-          {(route.view === 'home' || route.view === 'space') && (
-            <SpaceHome space={space} isEmpty={isEmpty} recentPages={recentPages} importOptions={importOptions} />
-          )}
-        </Shell>
-      )}
-    </CreatePage>
+                {space && (
+                  <IconButton color="inherit" aria-label="New page" onClick={openDialog}>
+                    <AddIcon />
+                  </IconButton>
+                )}
+              </>
+            }
+            sidebar={
+              <Sidebar
+                space={space}
+                favourites={favourites}
+                currentPageId={pageId}
+                isEmpty={isEmpty}
+                view={route.view}
+                onSearch={() => setSearchTags([])}
+                onNewPage={openDialog}
+                {...colorModeProps}
+              />
+            }
+          >
+            <Notice />
+            <LinkPreview />
+            {searchTags && (
+              <SearchDialog recentPages={recentPages} initialTags={searchTags} onClose={() => setSearchTags(null)} />
+            )}
+            {pageId && <PageView key={pageId} pageId={pageId} onOpenTag={(tag) => setSearchTags([tag])} />}
+            {route.view === 'trash' && <TrashView />}
+            {route.view === 'tasks' && <TasksView space={space} />}
+            {route.view === 'board' && <BoardView key={space?.id} space={space} />}
+            {(route.view === 'home' || route.view === 'space') && (
+              <SpaceHome space={space} isEmpty={isEmpty} recentPages={recentPages} importOptions={importOptions} />
+            )}
+          </Shell>
+        )}
+      </CreatePage>
+    </FocusModeContext.Provider>
   );
 }

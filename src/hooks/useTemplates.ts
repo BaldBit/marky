@@ -20,7 +20,10 @@ export const useTemplates = (): (Template & { isOwn?: boolean })[] => {
           label: getTitle(page),
           detail: getPath({ spaces, pages }, page),
           Icon: TemplateIcon,
-          create: () => ({ title: page.title, content: page.content, tags: page.tags }),
+          create: () => {
+            const { title, content, tags, icon, cover } = page;
+            return { title, content, tags, icon, cover };
+          },
           isOwn: true,
         })),
     ],

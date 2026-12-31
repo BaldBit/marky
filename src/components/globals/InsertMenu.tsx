@@ -14,6 +14,7 @@ import {
 import { SvgIconComponent } from '@mui/icons-material';
 import BulletsIcon from '@mui/icons-material/FormatListBulletedRounded';
 import CautionIcon from '@mui/icons-material/ReportOutlined';
+import CalendarIcon from '@mui/icons-material/EventRounded';
 import CodeIcon from '@mui/icons-material/CodeRounded';
 import DiagramIcon from '@mui/icons-material/AccountTreeOutlined';
 import ImageIcon from '@mui/icons-material/ImageOutlined';
@@ -22,6 +23,7 @@ import LineIcon from '@mui/icons-material/HorizontalRuleRounded';
 import LinkIcon from '@mui/icons-material/LinkRounded';
 import NumbersIcon from '@mui/icons-material/FormatListNumberedRounded';
 import QuoteIcon from '@mui/icons-material/FormatQuoteRounded';
+import SectionIcon from '@mui/icons-material/ExpandCircleDownOutlined';
 import TableIcon from '@mui/icons-material/TableChartOutlined';
 import TasksIcon from '@mui/icons-material/ChecklistRounded';
 import TemplateIcon from '@mui/icons-material/DashboardCustomizeOutlined';
@@ -33,8 +35,11 @@ import { $createTextNode, TextNode } from 'lexical';
 
 import { useTemplates } from '@hooks/useTemplates';
 import { DIAGRAM_LANGUAGE, SAMPLE_DIAGRAM } from '@utils/diagrams';
+import { prepareSections } from '@utils/sections';
+import { getDay, toDueMark } from '@utils/tasks';
 
 import { $setNote } from './NotePlugin';
+import { $insertSection } from './SectionPlugin';
 import TypeaheadMenu, { TypeaheadOption } from './TypeaheadMenu';
 
 /** Matches a "/" at the start of a line or after a space, and what is typed after it. */
@@ -61,6 +66,13 @@ class InsertOption extends TypeaheadOption {
   }
 }
 
+/** Puts the mark for a day where the menu was opened. */
+const $insertDue = (typed: TextNode | null, fromNow: number) => {
+  const text = $createTextNode(toDueMark(getDay(fromNow)));
+  typed?.insertBefore(text);
+  text.selectEnd();
+};
+
 /** A menu that opens after "/" is typed, and puts something in the page. */
 function InsertMenu() {
   const [query, setQuery] = useState<string | null>(null);
@@ -83,6 +95,18 @@ function InsertMenu() {
       { title: 'Bulleted list', Icon: BulletsIcon, run: () => applyList('bullet') },
       { title: 'Numbered list', Icon: NumbersIcon, run: () => applyList('number') },
       { title: 'Task list', words: 'todo checkbox', Icon: TasksIcon, run: () => applyList('check') },
+      ...[
+        { title: 'Due today', fromNow: 0 },
+        { title: 'Due tomorrow', fromNow: 1 },
+        { title: 'Due in a week', fromNow: 7 },
+      ].map(({ title, fromNow }) => ({
+        title,
+        detail: 'For a task',
+        words: 'date deadline',
+        Icon: CalendarIcon,
+        $change: (typed: TextNode | null) => $insertDue(typed, fromNow),
+      })),
+      { title: 'Collapsible section', words: 'toggle details fold', Icon: SectionIcon, $change: $insertSection },
       { title: 'Table', Icon: TableIcon, run: () => insertTable({ rows: 3, columns: 3 }) },
       { title: 'Image', words: 'picture photo', Icon: ImageIcon, run: () => openImageDialog() },
       { title: 'Info note', words: 'panel box', Icon: InfoIcon, $change: () => $setNote('note') },
@@ -112,7 +136,7 @@ function InsertMenu() {
         title: label,
         detail: 'Template',
         Icon: TemplateIcon,
-        run: () => insertMarkdown(create().content),
+        run: () => insertMarkdown(prepareSections(create().content)),
       })),
     ];
 

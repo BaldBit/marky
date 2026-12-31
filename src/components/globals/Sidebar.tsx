@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Alert, Box, Button, Stack, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/AddRounded';
+import BoardIcon from '@mui/icons-material/ViewKanbanOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineRounded';
 import HomeIcon from '@mui/icons-material/HomeRounded';
 import SearchIcon from '@mui/icons-material/SearchRounded';
@@ -8,10 +9,11 @@ import SettingsIcon from '@mui/icons-material/SettingsRounded';
 import TasksIcon from '@mui/icons-material/ChecklistRounded';
 
 import { useBackup } from '@hooks/useBackup';
-import { Route, spaceUrl, TASKS_URL, TRASH_URL } from '@hooks/useRoute';
+import { BOARD_URL, Route, spaceUrl, TASKS_URL, TRASH_URL } from '@hooks/useRoute';
 import { Page, Space } from '@type/workspace.types';
 import Logo from '@ui/Logo';
 import NavRow from '@ui/NavRow';
+import SponsorBadge from '@ui/SponsorBadge';
 import { tint } from '@ui/theme';
 
 import { ColorModeProps } from './ColorModeSwitch';
@@ -77,6 +79,9 @@ export default function Sidebar({
         <NavRow href={TASKS_URL} aria-current={view === 'tasks' ? 'page' : undefined}>
           <TasksIcon fontSize="small" /> Tasks
         </NavRow>
+        <NavRow href={BOARD_URL} aria-current={view === 'board' ? 'page' : undefined}>
+          <BoardIcon fontSize="small" /> Board
+        </NavRow>
       </Stack>
       <Box flexGrow={1} minHeight={0} overflow="auto" px={1.5} py={1}>
         <PageLinks title="Favourites" pages={favourites} currentPageId={currentPageId} />
@@ -120,6 +125,9 @@ export default function Sidebar({
         <NavRow onClick={() => setIsInSettings(true)}>
           <SettingsIcon fontSize="small" /> Settings and backup
         </NavRow>
+        <Box px={1.5} pt={1}>
+          <SponsorBadge />
+        </Box>
       </Stack>
       {isInSettings && <SettingsDialog backup={backup} onClose={() => setIsInSettings(false)} {...colorModeProps} />}
     </Stack>

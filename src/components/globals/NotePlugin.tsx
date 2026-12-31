@@ -81,14 +81,14 @@ class NoteNode extends ElementNode {
 const $isNoteNode = (node: LexicalNode | null | undefined): node is NoteNode => node instanceof NoteNode;
 
 /** The block that holds the cursor, and the note around it. */
-const $getPlace = () => {
+export const $getPlace = () => {
   const selection = $getSelection();
   if (!$isRangeSelection(selection)) return null;
 
   const node = selection.anchor.getNode();
   const block = node.getTopLevelElement();
   const parent = block?.getParent();
-  return block && { selection, block, note: $isNoteNode(parent) ? parent : null };
+  return block && { selection, block, parent, note: $isNoteNode(parent) ? parent : null };
 };
 
 /** Puts the block with the cursor in a note, or changes the note that it is in. */
@@ -108,16 +108,16 @@ export const $setNote = (type: NoteType) => {
   if ($isElementNode(block)) block.selectEnd();
 };
 
-/** Lets the cursor get out of a note with Enter on an empty last line. */
-const $leaveNote = () => {
+/** Lets the cursor get out of a note, or something like it, with Enter on an empty last line. */
+export const $leaveContainer = (isContainer: (node: LexicalNode | null | undefined) => boolean) => {
   const place = $getPlace();
-  if (!place?.note || !place.selection.isCollapsed()) return false;
+  if (!place?.parent || !isContainer(place.parent) || !place.selection.isCollapsed()) return false;
 
-  const { block, note } = place;
+  const { block, parent } = place;
   if (!$isParagraphNode(block) || !block.isEmpty() || block.getNextSibling() || !block.getPreviousSibling()) {
     return false;
   }
-  note.insertAfter(block);
+  parent.insertAfter(block);
   block.select();
   return true;
 };
@@ -153,10 +153,10 @@ type ExportParams = {
   };
 };
 /** The parts that are used of the library that writes markdown. */
-type MarkdownState = {
+export type MarkdownState = {
   enter: (name: string) => () => void;
   createTracker: (info: object) => { move: (text: string) => void; shift: (by: number) => void; current: () => object };
-  containerFlow: (node: Quote, info: object) => string;
+  containerFlow: (node: object, info: object) => string;
   indentLines: (text: string, map: (line: string, index: number, isBlank: boolean) => string) => string;
 };
 
@@ -215,7 +215,8 @@ export const notePlugin = realmPlugin({
         },
       },
       [createRootEditorSubscription$]: [
-        (editor: Editor) => editor.registerCommand(INSERT_PARAGRAPH_COMMAND, $leaveNote, COMMAND_PRIORITY_HIGH),
+        (editor: Editor) =>
+          editor.registerCommand(INSERT_PARAGRAPH_COMMAND, () => $leaveContainer($isNoteNode), COMMAND_PRIORITY_HIGH),
         (editor: Editor) =>
           editor.registerCommand(
             KEY_BACKSPACE_COMMAND,

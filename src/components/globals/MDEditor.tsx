@@ -39,16 +39,19 @@ import { DIAGRAM_LANGUAGE } from '@utils/diagrams';
 import { getImagePreview, storeImageFile } from '@utils/images';
 import { count } from '@utils/index';
 import { convertCopiedHtml, hasText } from '@utils/richPaste';
+import { prepareSections } from '@utils/sections';
 
 import { documentStyles, readingColumn } from '@ui/theme';
 import { codeMirrorTheme } from '@ui/theme/codeMirror';
 
+import { blockHandlePlugin } from './BlockHandle';
 import DiagramEditor from './DiagramEditor';
 import EditorToolbar from './EditorToolbar';
 import { insertMenuPlugin } from './InsertMenu';
 import { listItemPlugin } from './ListItemPlugin';
 import { notePlugin } from './NotePlugin';
 import { pageLinkPlugin } from './PageLinkMenu';
+import { sectionPlugin } from './SectionPlugin';
 
 import '@mdxeditor/editor/style.css';
 import { GlobalStyles, styled, useTheme } from '@mui/material';
@@ -168,7 +171,7 @@ export default function MDEditor({ page, autoFocus }: Props) {
         ref={editor}
         className={`marky-editor ${palette.mode === 'dark' ? 'dark-theme' : ''}`}
         contentEditableClassName="marky-content"
-        markdown={page.content}
+        markdown={prepareSections(page.content)}
         autoFocus={autoFocus}
         placeholder="Write, or type / to insert a heading, table, note…"
         onChange={(content) => {
@@ -184,6 +187,8 @@ export default function MDEditor({ page, autoFocus }: Props) {
           imagePlugin({ imageUploadHandler: handleImage, imagePreviewHandler: getImagePreview }),
           listItemPlugin(),
           notePlugin(),
+          sectionPlugin(),
+          blockHandlePlugin(),
           insertMenuPlugin(),
           pageLinkPlugin({ page }),
           tablePlugin(),
@@ -285,7 +290,8 @@ const MDContainer = styled('div')(({ theme }) => ({
   '.marky-content': {
     // Lets a click below the last line start writing.
     minHeight: '60vh',
-    padding: `24px ${readingColumn} 96px`,
+    // The page sets the room that the cards beside the text need, where the margins are too small for them.
+    padding: `24px max(${readingColumn}, var(--room-right, 0px)) 96px max(${readingColumn}, var(--room-left, 0px))`,
     ...documentStyles(theme),
     // Lines the checkboxes up with their text.
     '[role="checkbox"]::before, [role="checkbox"]::after': { translate: '0 0.35em' },

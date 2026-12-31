@@ -1,13 +1,20 @@
 import { useMemo, useState } from 'react';
-import { Box, Button, Stack, Typography } from '@mui/material';
+import { Box, Button, Stack, Theme, Typography, useMediaQuery } from '@mui/material';
 
 import { useStore } from '@store';
 import { OpenPage } from '@store/reducer';
+import { PAGE_PANELS_KEY } from '@constants/index';
 import { EditorViewContext } from '@hooks/useEditorView';
+import { useFocusMode } from '@hooks/useFocusMode';
+import { useLocalStorage } from '@hooks/useLocalStorage';
 import { TRASH_URL } from '@hooks/useRoute';
 import { isLive } from '@utils/pageTree';
+import { PANEL_WIDTHS } from '@ui/theme';
 
+import Comments from './Comments';
+import LockedPage from './LockedPage';
 import MDEditor from './MDEditor';
+import Outline from './Outline';
 import PageBar from './PageBar';
 import PageHeader from './PageHeader';
 
@@ -35,17 +42,68 @@ function LivePage({ page, onOpenTag }: { page: OpenPage; onOpenTag: Props['onOpe
   const [isNew] = useState(!page.title && !page.content);
 
   const [isMarkdown, setIsMarkdown] = useState(false);
-  const editorView = useMemo(() => ({ isMarkdown, setIsMarkdown }), [isMarkdown]);
+  const [openComments, setOpenComments] = useState(0);
+  // Stay as they are for the next page.
+  const [panels, setPanels] = useLocalStorage(PAGE_PANELS_KEY, { outline: false, comments: false });
+  // With both, no room would be left for the page.
+  const hasRoomForBoth = useMediaQuery<Theme>((theme) => theme.breakpoints.up(1400), { noSsr: true });
+  const editorView = useMemo(
+    () => ({
+      isMarkdown,
+      setIsMarkdown,
+      hasOutline: panels.outline && (hasRoomForBoth || !panels.comments),
+      setHasOutline: (outline: boolean) =>
+        setPanels({ outline, comments: panels.comments && (hasRoomForBoth || !outline) }),
+      openComments,
+      setOpenComments,
+      hasComments: panels.comments,
+      setHasComments: (comments: boolean) =>
+        setPanels({ comments, outline: panels.outline && (hasRoomForBoth || !comments) }),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isMarkdown, panels, hasRoomForBoth, openComments]
+  );
+  const { isFocused } = useFocusMode();
+  const hasPanels = !isMarkdown && !isFocused;
+  const { hasOutline, hasComments } = editorView;
 
   return (
     <EditorViewContext.Provider value={editorView}>
       <Stack height="100%">
         <PageBar page={page} />
-        {/* The padding keeps the line with the cursor from scrolling under the toolbar. */}
-        <Box minHeight={0} flexGrow={1} overflow="auto" sx={{ scrollPaddingTop: 64 }}>
-          <PageHeader page={page} isNew={isNew} onOpenTag={onOpenTag} />
-          <MDEditor key={page.loads} page={page} autoFocus={!isNew} />
-        </Box>
+        {page.lock && !page.isUnlocked ? (
+          <LockedPage page={page} />
+        ) : (
+          <Stack position="relative" minHeight={0} flexGrow={1}>
+            <Box
+              data-page-scroller
+              minHeight={0}
+              minWidth={0}
+              flexGrow={1}
+              overflow="auto"
+              sx={{
+                // Keeps the line with the cursor from scrolling under the toolbar.
+                scrollPaddingTop: 64,
+                ...(isFocused && !isMarkdown && { '& .mdxeditor-toolbar': { display: 'none' } }),
+              }}
+            >
+              <PageHeader page={page} isNew={isNew} onOpenTag={onOpenTag} />
+              <Box
+                sx={{
+                  position: { md: 'relative' },
+                  // On small screens the card covers the end of the page.
+                  pb: { xs: hasPanels && (hasOutline || hasComments) ? '45vh' : 0, md: 0 },
+                  '--room-left': { md: hasPanels && hasOutline ? `${PANEL_WIDTHS.left + 52}px` : '0px' },
+                  '--room-right': { md: hasPanels && hasComments ? `${PANEL_WIDTHS.right + 40}px` : '0px' },
+                }}
+              >
+                <Outline page={page} />
+                <MDEditor key={page.loads} page={page} autoFocus={!isNew} />
+                <Comments page={page} />
+              </Box>
+            </Box>
+          </Stack>
+        )}
       </Stack>
     </EditorViewContext.Provider>
   );

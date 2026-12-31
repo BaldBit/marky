@@ -1,5 +1,5 @@
 import { ReactNode, useState } from 'react';
-import { Button, IconButton, ListItemIcon, Menu, MenuItem } from '@mui/material';
+import { Button, IconButton, ListItemIcon, Menu, MenuItem, Switch } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMoreRounded';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 
@@ -9,6 +9,8 @@ export type Action = {
   onClick: () => void;
   /** Draws a line after it. */
   divider?: boolean;
+  /** Makes it a switch, which is on or off. The menu then stays open, to show that it changed. */
+  isOn?: boolean;
   /** Shows that it takes something away. */
   isDanger?: boolean;
 };
@@ -48,14 +50,24 @@ export default function ActionMenu({ label, text, actions }: Props) {
           <MenuItem
             key={action.label}
             divider={action.divider}
+            {...(action.isOn !== undefined && { role: 'menuitemcheckbox', 'aria-checked': action.isOn })}
             sx={{ color: action.isDanger ? 'error.main' : undefined }}
             onClick={() => {
-              setAnchor(null);
+              if (action.isOn === undefined) setAnchor(null);
               action.onClick();
             }}
           >
             {action.icon && <ListItemIcon sx={{ color: 'inherit' }}>{action.icon}</ListItemIcon>}
             {action.label}
+            {action.isOn !== undefined && (
+              // Only shows the state. The whole item is what is pressed.
+              <Switch
+                size="small"
+                checked={action.isOn}
+                inputProps={{ 'aria-hidden': true, tabIndex: -1, readOnly: true }}
+                sx={{ ml: 'auto', left: 8, pointerEvents: 'none' }}
+              />
+            )}
           </MenuItem>
         ))}
       </Menu>

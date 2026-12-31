@@ -2,6 +2,7 @@
 export const LEGACY_FILES_KEY = 'files';
 export const LAST_SPACE_KEY = 'lastSpace';
 export const EXPANDED_PAGES_KEY = 'expandedPages';
+export const PAGE_PANELS_KEY = 'pagePanels';
 export const RECENT_PAGES_KEY = 'recentPages';
 export const BACKUP_REMINDER_KEY = 'backupReminder';
 export const COLOR_MODE_KEY = 'colorMode';

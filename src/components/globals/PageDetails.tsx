@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Autocomplete, Chip, Link, Stack, TextField, Typography } from '@mui/material';
+import { Autocomplete, Box, Chip, Link, Stack, TextField, Typography } from '@mui/material';
 
 import { useStore } from '@store';
 import { Page } from '@type/workspace.types';
 import { getTags, normalizeTags } from '@utils/tags';
+
+import StatusMenu from './StatusMenu';
 
 const formatDate = (time: number) => new Date(time).toLocaleDateString(undefined, { dateStyle: 'medium' });
 
@@ -27,6 +29,9 @@ export default function PageDetails({ page, onOpenTag }: Props) {
       {page.isTemplate && (
         <Chip size="small" color="primary" variant="outlined" label="Template" title="Listed under New page" />
       )}
+      <Box ml={-1.5}>
+        <StatusMenu page={page} label="Status" text={page.status ? `Status: ${page.status}` : 'Add status'} />
+      </Box>
       <Autocomplete
         multiple
         freeSolo

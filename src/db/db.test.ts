@@ -191,3 +191,48 @@ test('keeps images of old versions, and deletes the versions with their page', a
   expect(await db.readVersions(other.id)).toHaveLength(1);
   expect(await db.readImages(['i'])).toEqual([]);
 });
+
+const lock = { salt: 's', iterations: 1, iv: 'i', data: 'd', imageIds: ['kept'] };
+
+test('locking a page removes every readable copy of it', async () => {
+  const [page] = (
+    await db.createPages({ spaceId, parentId: null }, [{ title: 'a', content: 'secret', originalContent: 'secret' }])
+  ).pages!;
+  await db.savePage({ ...page, content: 'secret 2' });
+  const stored = (await find(page))!;
+  expect(await db.readVersions(page.id)).not.toHaveLength(0);
+
+  await expect(db.setLock(page.id, 1, { content: '', lock })).rejects.toThrow();
+  await db.setLock(page.id, stored.revision, { content: '', comments: undefined, lock });
+
+  expect(await db.readVersions(page.id)).toHaveLength(0);
+  expect(await db.readOriginal(page.id)).toBeUndefined();
+  expect(JSON.stringify(await load())).not.toContain('secret');
+  expect(await find(page)).toMatchObject({ content: '', lock, hasOriginal: false });
+
+  // Renaming it does not make a version without text.
+  await db.savePage({ ...(await find(page))!, title: 'b' });
+  expect(await db.readVersions(page.id)).toHaveLength(0);
+  expect(await find(page)).toMatchObject({ title: 'b', lock });
+});
+
+test('keeps both versions of a locked page that changed in two tabs', async () => {
+  const page = await add('a');
+  await db.setLock(page.id, page.revision, { content: '', lock });
+  const stored = (await find(page))!;
+  await db.savePage({ ...stored, lock: { ...lock, data: 'first' } });
+  const { copy } = await db.savePage({ ...stored, lock: { ...lock, data: 'second' } });
+
+  expect((await find(page))!.lock!.data).toBe('first');
+  expect(copy!.lock!.data).toBe('second');
+});
+
+test('renaming or removing a status changes the pages that have it', async () => {
+  const page = await add('a');
+  await db.updateDetails(page.id, { status: 'Done' });
+  await db.updateStatuses(spaceId, ['To do', 'Ready'], { from: 'Done', to: 'Ready' });
+  expect((await find(page))!.status).toBe('Ready');
+  await db.updateStatuses(spaceId, ['To do'], { from: 'Ready' });
+  expect((await find(page))!.status).toBeUndefined();
+  expect((await load()).spaces[0].statuses).toEqual(['To do']);
+});

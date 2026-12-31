@@ -11,6 +11,8 @@ const texts = new WeakMap<Page, { text: string; lower: string }>();
 /** The words of markdown as they are read, without link targets and most of the markup. */
 export const toPlainText = (markdown: string) =>
   markdown
+    .replace(/<\/?(?:details|summary)\b[^>]*>/gi, ' ')
+    .replace(/&#(x[\da-f]{2}|\d{2,3});/gi, (_, code: string) => String.fromCharCode(Number(code.replace(/^x/i, '0x'))))
     .replace(/^([ \t]*>[ \t]*)\[!\w+\][ \t]*$/gm, '$1')
     .replace(/!?\[([^\]]*)\]\((?:\\.|[^\s()\\]|\([^\s()]*\))*\)/g, '$1')
     .replace(

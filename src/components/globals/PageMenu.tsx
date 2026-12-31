@@ -8,30 +8,31 @@ import HistoryIcon from '@mui/icons-material/HistoryRounded';
 import InfoIcon from '@mui/icons-material/InfoOutlined';
 import OriginalIcon from '@mui/icons-material/InsertDriveFileOutlined';
 import TemplateIcon from '@mui/icons-material/DashboardCustomizeOutlined';
+import LockIcon from '@mui/icons-material/LockOutlined';
+import UnlockIcon from '@mui/icons-material/LockOpenOutlined';
 import StarIcon from '@mui/icons-material/StarBorderRounded';
 
 import { useStore } from '@store';
 import { OpenPage } from '@store/reducer';
 import { useCreatePage } from '@hooks/useCreatePage';
 import { getTitle } from '@utils/index';
-import ActionMenu, { Action } from '@ui/ActionMenu';
+import ActionMenu from '@ui/ActionMenu';
 import NameDialog from '@ui/NameDialog';
 
 import HistoryDialog from './HistoryDialog';
 import MovePageDialog from './MovePageDialog';
 import OriginalFileDialog from './OriginalFileDialog';
 import PageDetailsDialog from './PageDetailsDialog';
+import PasswordDialog from './PasswordDialog';
 
-type Props = {
-  page: OpenPage;
-  /** Shown first, for what only applies to the page that is open. */
-  extraActions?: Action[];
-};
+type Props = { page: OpenPage };
 
-export default function PageMenu({ page, extraActions = [] }: Props) {
+export default function PageMenu({ page }: Props) {
   const { workspace } = useStore();
   const createPage = useCreatePage();
-  const [dialog, setDialog] = useState<'rename' | 'move' | 'history' | 'details' | 'original' | null>(null);
+  const [dialog, setDialog] = useState<'rename' | 'move' | 'history' | 'details' | 'original' | 'password' | null>(
+    null
+  );
   const handleOnClose = () => setDialog(null);
 
   const handleOnTrash = async () => {
@@ -54,7 +55,6 @@ export default function PageMenu({ page, extraActions = [] }: Props) {
       <ActionMenu
         label={`Actions for ${getTitle(page)}`}
         actions={[
-          ...extraActions,
           {
             label: 'Add a page inside',
             icon: <AddIcon fontSize="small" />,
@@ -68,13 +68,18 @@ export default function PageMenu({ page, extraActions = [] }: Props) {
             icon: <StarIcon fontSize="small" />,
             onClick: () => workspace.updateDetails(page.id, { isFavourite: !page.isFavourite }),
           },
-          {
-            label: page.isTemplate ? 'Stop using as a template' : 'Use as a template',
-            icon: <TemplateIcon fontSize="small" />,
-            onClick: handleOnToggleTemplate,
-            divider: true,
-          },
-          { label: 'History', icon: <HistoryIcon fontSize="small" />, onClick: () => setDialog('history') },
+          // Neither can be done with text that is encrypted.
+          ...(page.lock
+            ? []
+            : [
+                {
+                  label: page.isTemplate ? 'Stop using as a template' : 'Use as a template',
+                  icon: <TemplateIcon fontSize="small" />,
+                  onClick: handleOnToggleTemplate,
+                  divider: true,
+                },
+                { label: 'History', icon: <HistoryIcon fontSize="small" />, onClick: () => setDialog('history') },
+              ]),
           ...(page.hasOriginal
             ? [
                 {
@@ -90,6 +95,26 @@ export default function PageMenu({ page, extraActions = [] }: Props) {
             onClick: () => setDialog('details'),
             divider: true,
           },
+          ...(page.lock
+            ? []
+            : [
+                {
+                  label: 'Lock with a password…',
+                  icon: <LockIcon fontSize="small" />,
+                  onClick: () => setDialog('password'),
+                  divider: true,
+                },
+              ]),
+          ...(page.isUnlocked
+            ? [
+                {
+                  label: 'Remove the password',
+                  icon: <UnlockIcon fontSize="small" />,
+                  onClick: () => workspace.removePassword(page.id),
+                  divider: true,
+                },
+              ]
+            : []),
           {
             label: 'Move to trash',
             icon: <DeleteOutlineIcon fontSize="small" />,
@@ -110,6 +135,7 @@ export default function PageMenu({ page, extraActions = [] }: Props) {
       {dialog === 'move' && <MovePageDialog page={page} onClose={handleOnClose} />}
       {dialog === 'history' && <HistoryDialog page={page} onClose={handleOnClose} />}
       {dialog === 'details' && <PageDetailsDialog page={page} onClose={handleOnClose} />}
+      {dialog === 'password' && <PasswordDialog page={page} onClose={handleOnClose} />}
       {dialog === 'original' && <OriginalFileDialog page={page} onClose={handleOnClose} />}
     </>
   );

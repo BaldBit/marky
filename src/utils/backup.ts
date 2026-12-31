@@ -1,7 +1,7 @@
 import { strFromU8, unzipSync } from 'fflate';
 import uuid from 'short-uuid';
 
-import { BackupData, Original, Page, PageVersion, Space, StoredImage } from '@type/workspace.types';
+import { BackupData, Comment, Original, Page, PageLock, PageVersion, Space, StoredImage } from '@type/workspace.types';
 
 import { toWorkspaceFiles, zipFiles } from './exportFiles';
 import { pageLink, replaceLinks } from './links';
@@ -9,8 +9,11 @@ import { getAncestors } from './pageTree';
 
 const DATA_FILE = 'backup.json';
 const FORMAT = 'marky-backup';
-/** Version 1 had no images, and version 2 had no page versions. */
-const VERSION = 3;
+/**
+ * Version 1 had no images, version 2 had no page versions, and version 3 had no locked pages. An app from before those
+ * would restore them as empty, so it has to refuse the file.
+ */
+const VERSION = 4;
 const IMAGE_FOLDER = 'data/images/';
 
 /** The zip holds the data to restore, and the pages as markdown files that can be read without the app. */
@@ -47,6 +50,8 @@ const reader = (value: unknown) => {
     text: (key: string) => read<string>(key, 'string'),
     number: (key: string) => read<number>(key, 'number'),
     flag: (key: string) => value[key] === true,
+    has: (key: string) => value[key] != null,
+    raw: (key: string) => value[key],
     optionalTexts: (key: string) => {
       const texts = value[key];
       if (texts == null) return undefined;
@@ -63,6 +68,25 @@ const readList = <T>(value: unknown, readItem: (item: ReturnType<typeof reader>)
   return value.map((item) => readItem(reader(item)));
 };
 
+type Item = ReturnType<typeof reader>;
+
+const readComment = (item: Item): Comment => ({
+  id: item.text('id'),
+  text: item.text('text'),
+  quote: item.text('quote'),
+  before: item.text('before'),
+  createdAt: item.number('createdAt'),
+  isResolved: item.flag('isResolved'),
+});
+
+const readLock = (item: Item): PageLock => ({
+  salt: item.text('salt'),
+  iterations: item.number('iterations'),
+  iv: item.text('iv'),
+  data: item.text('data'),
+  imageIds: item.optionalTexts('imageIds') ?? [],
+});
+
 const checkUnique = (ids: string[]) => {
   if (new Set(ids).size !== ids.length) throw new Error('Repeated id');
 };
@@ -78,7 +102,7 @@ export const parseBackup = (file: Uint8Array): BackupData => {
   }
 
   if (!isObject(json) || json.format !== FORMAT) throw new Error('This file is not a Marky backup');
-  if (![1, 2, VERSION].includes(json.version as number))
+  if (![1, 2, 3, VERSION].includes(json.version as number))
     throw new Error('This backup was made by a newer version of the app');
 
   try {
@@ -87,6 +111,7 @@ export const parseBackup = (file: Uint8Array): BackupData => {
       name: item.text('name'),
       position: item.number('position'),
       deletedAt: item.optionalNumber('deletedAt'),
+      statuses: item.optionalTexts('statuses'),
     }));
     const originals = readList<Original>(json.originals, (item) => ({
       pageId: item.text('pageId'),
@@ -104,7 +129,7 @@ export const parseBackup = (file: Uint8Array): BackupData => {
         createdAt: item.number('createdAt'),
       };
     });
-    const versions = readList<PageVersion>(json.version === VERSION ? json.versions : [], (item) => ({
+    const versions = readList<PageVersion>(Number(json.version) >= 3 ? json.versions : [], (item) => ({
       pageId: item.text('pageId'),
       createdAt: item.number('createdAt'),
       takenAt: item.number('takenAt'),
@@ -128,6 +153,11 @@ export const parseBackup = (file: Uint8Array): BackupData => {
       source: item.optionalText('source') ?? undefined,
       isFavourite: item.flag('isFavourite'),
       isTemplate: item.flag('isTemplate'),
+      icon: item.optionalText('icon') ?? undefined,
+      cover: item.optionalText('cover') ?? undefined,
+      status: item.optionalText('status') ?? undefined,
+      comments: item.has('comments') ? readList(item.raw('comments'), readComment) : undefined,
+      lock: item.has('lock') ? readLock(reader(item.raw('lock'))) : undefined,
     }));
 
     checkUnique([...spaces, ...pages].map((item) => item.id));

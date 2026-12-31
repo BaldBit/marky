@@ -10,11 +10,13 @@ type Props = {
   topBarAction: ReactNode;
   /** The drawer closes when this changes. */
   location: string;
+  /** Hides everything around the page. */
+  isFocused: boolean;
   children: ReactNode;
 };
 
 /** A teal frame with the page as a sheet on it. The sidebar is part of the frame, or a drawer on small screens. */
-export default function Shell({ sidebar, topBarAction, location, children }: Props) {
+export default function Shell({ sidebar, topBarAction, location, isFocused, children }: Props) {
   const isWide = useMediaQuery<Theme>((theme) => theme.breakpoints.up('md'), { noSsr: true });
   const [isOpen, setIsOpen] = useState(false);
 
@@ -22,7 +24,7 @@ export default function Shell({ sidebar, topBarAction, location, children }: Pro
 
   return (
     <Stack direction={{ md: 'row' }} height="100%" color="common.white" bgcolor="background.default">
-      {!isWide && (
+      {!isWide && !isFocused && (
         <Stack component="header" direction="row" alignItems="center" spacing={0.5} px={1} height={56} flexShrink={0}>
           <IconButton color="inherit" aria-label="Open the sidebar" onClick={() => setIsOpen(true)}>
             <MenuIcon />
@@ -33,8 +35,8 @@ export default function Shell({ sidebar, topBarAction, location, children }: Pro
         </Stack>
       )}
       <Drawer
-        variant={isWide ? 'permanent' : 'temporary'}
-        open={isWide || isOpen}
+        variant={isWide && !isFocused ? 'permanent' : 'temporary'}
+        open={!isFocused && (isWide || isOpen)}
         onClose={() => setIsOpen(false)}
         // Also closes for the page that is already open.
         onClick={(event) => (event.target as Element).closest('a') && setIsOpen(false)}
@@ -60,8 +62,8 @@ export default function Shell({ sidebar, topBarAction, location, children }: Pro
           flexGrow: 1,
           minWidth: 0,
           minHeight: 0,
-          m: { md: '8px 8px 8px 0' },
-          borderRadius: { xs: '18px 18px 0 0', md: '18px' },
+          m: isFocused ? 0 : { md: '8px 8px 8px 0' },
+          borderRadius: isFocused ? 0 : { xs: '18px 18px 0 0', md: '18px' },
           overflow: 'hidden',
           color: 'text.primary',
           backgroundColor: 'background.paper',

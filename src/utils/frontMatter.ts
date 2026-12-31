@@ -15,6 +15,8 @@ export const addFrontMatter = (page: Page, content: string) => {
       title: getTitle(page),
       ...(page.tags?.length && { tags: page.tags }),
       ...(page.source && { source: page.source }),
+      ...(page.icon && { icon: page.icon }),
+      ...(page.status && { status: page.status }),
     },
     { lineWidth: -1 }
   );
@@ -25,10 +27,12 @@ export const addFrontMatter = (page: Page, content: string) => {
 
 const toText = (value: unknown) => (['string', 'number'].includes(typeof value) ? String(value).trim() : '');
 
+const isEmoji = (text: string) => text.length <= 16 && /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(text);
+
 const toTags = (value: unknown) =>
   normalizeTags(Array.isArray(value) ? value.map(toText) : toText(value).split(',').filter(Boolean));
 
-type FileDetails = Pick<NewPage, 'tags' | 'source' | 'createdAt'> & {
+type FileDetails = Pick<NewPage, 'tags' | 'source' | 'icon' | 'status' | 'createdAt'> & {
   title?: string;
   content: string;
   /** Whether there were details that a page has no place for. */
@@ -50,7 +54,17 @@ export const readFrontMatter = (text: string): FileDetails => {
   }
 
   // "updated" is not kept, because the page changes here at the moment it is imported.
-  const { title, tags, source, created, date, updated: _updated, ...others } = details as Record<string, unknown>;
+  const {
+    title,
+    tags,
+    source,
+    icon,
+    status,
+    created,
+    date,
+    updated: _updated,
+    ...others
+  } = details as Record<string, unknown>;
   const createdAt = Date.parse(toText(created ?? date));
 
   return {
@@ -58,7 +72,10 @@ export const readFrontMatter = (text: string): FileDetails => {
     title: toText(title) || undefined,
     tags: toTags(tags),
     source: toText(source) || undefined,
+    // Other apps can have something longer here, such as the name of an icon.
+    icon: isEmoji(toText(icon)) ? toText(icon) : undefined,
+    status: toText(status) || undefined,
     createdAt: Number.isNaN(createdAt) ? undefined : createdAt,
-    hasMore: Object.keys(others).length > 0,
+    hasMore: Object.keys(others).length > 0 || (!!toText(icon) && !isEmoji(toText(icon))),
   };
 };

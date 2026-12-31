@@ -3,6 +3,7 @@ import urbanistExtUrl from '@fontsource-variable/urbanist/files/urbanist-latin-e
 
 import { Page, Space, StoredImage } from '@type/workspace.types';
 
+import { COVER_COLORS, getCoverImage } from './covers';
 import { renderDiagram } from './diagrams';
 import { downloadZip, Files, getPagePaths, readImagesOf, toFiles, toRelativeUrl } from './exportFiles';
 import { getTitle } from './index';
@@ -37,6 +38,14 @@ const toHtml = (markdown: string, diagrams: Diagrams) => {
   return container.innerHTML;
 };
 
+const renderIcon = ({ icon }: Page) => (icon ? `<span aria-hidden="true">${escapeHtml(icon)}</span> ` : '');
+
+/** The cover is the link to an image, or the name of a color. */
+const renderCover = (cover = '', image?: string) => {
+  if (image) return `<img class="cover" src="${escapeHtml(image)}" alt="">\n`;
+  return COVER_COLORS[cover] ? `<div class="cover" style="background:${COVER_COLORS[cover].background}"></div>\n` : '';
+};
+
 /**
  * Lays out a space as web pages that work from any folder, server or disk. Only the search page has a script, and the
  * browser is told to run no other.
@@ -56,7 +65,9 @@ export const toWebsiteFiles = (
     const renderLevel = (parentId: string | null): string => {
       const items = (children.get(parentId) ?? []).map((page) => {
         const current = page.id === currentId ? ' aria-current="page"' : '';
-        const link = `<a href="${toRelativeUrl(path, paths.get(page)!)}"${current}>${escapeHtml(getTitle(page))}</a>`;
+        const link = `<a href="${toRelativeUrl(path, paths.get(page)!)}"${current}>${renderIcon(page)}${escapeHtml(
+          getTitle(page)
+        )}</a>`;
         return `<li>${link}${open.has(page.id) ? renderLevel(page.id) : ''}</li>`;
       });
       return items.length ? `<ul class="pages">${items.join('')}</ul>` : '';
@@ -77,7 +88,13 @@ export const toWebsiteFiles = (
     )}${menu}</nav>\n`;
   };
 
-  const renderPage = (path: string, title: string, nav: string, main: string, script = "'none'") => `<!doctype html>
+  const renderPage = (
+    path: string,
+    title: string,
+    nav: string,
+    main: string,
+    { script = "'none'", icon = '', cover = '' } = {}
+  ) => `<!doctype html>
 <html lang="${document.documentElement.lang}">
 <head>
 <meta charset="utf-8">
@@ -88,14 +105,14 @@ export const toWebsiteFiles = (
 </head>
 <body>
 ${nav}<main>
-<h1>${escapeHtml(title)}</h1>
+${cover}<h1>${icon}${escapeHtml(title)}</h1>
 ${main}
 </main>
 </body>
 </html>
 `;
 
-  const files = toFiles(paths, images, (page, content, path) => {
+  const files = toFiles(paths, images, (page, content, path, cover) => {
     // The whole tree on every page would make the site of a large space huge.
     const open = new Set([page, ...getAncestors(pages, page)].map((item) => item.id));
     const { source, tags = [] } = page;
@@ -115,7 +132,8 @@ ${main}
       path,
       getTitle(page),
       renderNav(path, renderTree(path, open, page.id)),
-      `<div class="details">${details.join('<br>')}</div>\n${toHtml(content, diagrams)}`
+      `<div class="details">${details.join('<br>')}</div>\n${toHtml(content, diagrams)}`,
+      { icon: renderIcon(page), cover: renderCover(page.cover, getCoverImage(page.cover) && cover) }
     );
   });
 
@@ -137,7 +155,7 @@ ${main}
         toRelativeUrl('search.html', path)
       )}</script>
 <script>${SEARCH_SCRIPT}</script>`,
-      `'${SEARCH_SCRIPT_HASH}'`
+      { script: `'${SEARCH_SCRIPT_HASH}'` }
     ),
     'style.css': WEBSITE_STYLE,
     ...files,

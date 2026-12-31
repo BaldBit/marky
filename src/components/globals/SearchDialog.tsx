@@ -9,6 +9,7 @@ import { count, getTitle } from '@utils/index';
 import { getLivePages, getPath } from '@utils/pageTree';
 import { getTerms, searchPages } from '@utils/search';
 import { getTags } from '@utils/tags';
+import PageIcon from '@ui/PageIcon';
 
 const MAX_RESULTS = 50;
 const getOptionId = (page: OpenPage) => `result-${page.id}`;
@@ -158,6 +159,7 @@ export default function SearchDialog({ recentPages, initialTags, onClose }: Prop
             }}
           >
             <Typography noWrap fontWeight={600}>
+              <PageIcon icon={page.icon} />
               <Highlighted text={getTitle(page)} terms={terms} />
             </Typography>
             <Typography noWrap variant="body2" color="text.secondary">

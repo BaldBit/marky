@@ -6,13 +6,20 @@ import { NOTE_COLORS, NOTE_LABELS, NoteType } from '@utils/notes';
 /** A shade of the text color, so that it shows on the teal frame as well as on the page. */
 export const tint = (percent: number) => `color-mix(in srgb, currentColor ${percent}%, transparent)`;
 
+export const READING_WIDTH = 760;
+
 /** Side padding that centres text in a column of readable width, and keeps it off the edges of small screens. */
-export const readingColumn = 'max(20px, calc(50% - 380px))';
+export const readingColumn = `max(20px, calc(50% - ${READING_WIDTH / 2}px))`;
+
+/** The widths of the cards beside the text: the outline and the comments. */
+export const PANEL_WIDTHS = { left: 240, right: 300 };
+
+/** The color of what opens above, or floats over, the page. It is a little lighter in the dark, where shadows do not show. */
+export const getRaisedColor = (mode: 'light' | 'dark') => (mode === 'dark' ? '#1b2a27' : '#fff');
 
 const createAppTheme = (mode: 'light' | 'dark') => {
   const isDark = mode === 'dark';
-  // What opens above the page is a little lighter than it in the dark, where shadows do not show.
-  const raised = isDark ? '#1b2a27' : '#fff';
+  const raised = getRaisedColor(mode);
 
   return createTheme({
     palette: {
@@ -89,18 +96,21 @@ const getNoteStyles = ({ palette }: Theme) =>
           padding: '12px 16px',
           border: 0,
           borderLeft: `4px solid ${accent}`,
-          borderRadius: 8,
+          borderRadius: '8px',
           color: 'inherit',
           backgroundColor: alpha(accent, 0.1),
           '&::before': { content: `"${label}"`, display: 'block', fontWeight: 700, color: accent },
-          '& > :first-child': { marginTop: 4 },
+          '& > :first-child': { marginTop: '4px' },
           '& > :last-child': { marginBottom: 0 },
         },
       ];
     })
   );
 
-/** How the text of a page looks, in the editor and in previews. */
+/**
+ * How the text of a page looks, in the editor and in previews. Lengths have a unit, because previews use this as `sx`,
+ * which would multiply plain numbers.
+ */
 export const documentStyles = (theme: Theme) => ({
   fontSize: '1.0625rem',
   lineHeight: 1.65,
@@ -112,13 +122,51 @@ export const documentStyles = (theme: Theme) => ({
   '& h4, & h5, & h6': { fontSize: '1.0625rem' },
   '& > :first-child': { marginTop: 0 },
   '& a': { color: theme.palette.primary.main },
-  '& img': { maxWidth: '100%', height: 'auto', borderRadius: 8 },
+  '& img': { maxWidth: '100%', height: 'auto', borderRadius: '8px' },
   '& blockquote': {
     margin: '1em 0',
     padding: '0 0 0 1em',
     borderLeft: `3px solid ${theme.palette.primary.main}`,
     color: theme.palette.text.secondary,
   },
+  // A section that can be collapsed, in the editor and in previews.
+  '& [data-section], & details': {
+    margin: '1em 0',
+    padding: '8px 16px',
+    border: `1px solid ${theme.palette.divider}`,
+    borderRadius: '8px',
+    '& > :last-child': { marginBottom: 0 },
+  },
+  '& summary': { cursor: 'pointer', fontWeight: 700 },
+  '& [data-section-title]': {
+    position: 'relative' as const,
+    margin: 0,
+    paddingLeft: '28px',
+    fontWeight: 700,
+    '&::before': {
+      content: '""',
+      position: 'absolute' as const,
+      left: 6,
+      top: '0.825em',
+      width: 8,
+      height: 8,
+      borderRight: '2px solid',
+      borderBottom: '2px solid',
+      transform: 'translateY(-50%) rotate(-45deg)',
+      transition: 'transform 0.15s',
+      cursor: 'pointer',
+    },
+    '&:has(> br:only-child)::after': {
+      content: '"Section title"',
+      position: 'absolute' as const,
+      left: 28,
+      top: 0,
+      color: theme.palette.text.secondary,
+      pointerEvents: 'none' as const,
+    },
+  },
+  '& [data-section][data-open] > [data-section-title]::before': { transform: 'translateY(-70%) rotate(45deg)' },
+  '& [data-section]:not([data-open]) > :not([data-section-title])': { display: 'none' },
   '& hr': { border: 0, borderTop: `1px solid ${theme.palette.divider}`, margin: '2em 0' },
   ...getNoteStyles(theme),
 });

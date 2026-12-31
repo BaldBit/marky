@@ -6,7 +6,7 @@ import { Page, Space, StoredImage } from '@type/workspace.types';
 import { addFrontMatter } from './frontMatter';
 import { getImageFileName } from './images';
 import { getTitle } from './index';
-import { findImageIds, replaceLinks } from './links';
+import { findImageIdsOf, replaceLinks } from './links';
 import { getChildren } from './pageTree';
 
 export type Files = Record<string, string | Uint8Array>;
@@ -73,24 +73,28 @@ export const toRelativeUrl = (from: string, to: string) => {
     .join('/');
 };
 
+/** Stands in for the text of a page with a password, which only leaves the app when that page itself is exported. */
+const LOCKED_TEXT = '*This page is locked, so its text was left out.*';
+
 /** Lays out pages and the images they show as files, with links between them that work outside the app. */
 export const toFiles = (
   paths: Map<Page, string>,
   images: StoredImage[],
-  render: (page: Page, content: string, path: string) => string = addFrontMatter
+  render: (page: Page, content: string, path: string, cover: string) => string = addFrontMatter
 ): Files => {
   const pathOfPage = new Map(Array.from(paths, ([page, path]) => [page.id, path]));
   const pathOfImage = new Map(images.map((image) => [image.id, `images/${getImageFileName(image)}`]));
-  const used = new Set(Array.from(paths.keys()).flatMap((page) => findImageIds(page.content)));
+  const used = new Set(Array.from(paths.keys()).flatMap(findImageIdsOf));
   const files: Files = {};
 
   paths.forEach((path, page) => {
     const relativeTo = (target?: string) => target && toRelativeUrl(path, target);
-    const content = replaceLinks(page.content, {
-      page: (id) => relativeTo(pathOfPage.get(id)),
-      image: (id) => relativeTo(pathOfImage.get(id)),
-    });
-    files[path] = render(page, content, path);
+    const resolve = {
+      page: (id: string) => relativeTo(pathOfPage.get(id)),
+      image: (id: string) => relativeTo(pathOfImage.get(id)),
+    };
+    const content = replaceLinks(page.lock ? LOCKED_TEXT : page.content, resolve);
+    files[path] = render(page, content, path, replaceLinks(page.cover ?? '', resolve));
   });
   images.filter(({ id }) => used.has(id)).forEach((image) => (files[pathOfImage.get(image.id)!] = image.data));
 
@@ -127,7 +131,7 @@ export const downloadZip = (files: Files, name: string) =>
 /** Exporting is also the way to rescue pages when the storage fails, so it goes on without the images. */
 export const readImagesOf = async (pages: Page[]) => {
   try {
-    return await readImages(pages.flatMap((page) => findImageIds(page.content)));
+    return await readImages(pages.flatMap(findImageIdsOf));
   } catch (error) {
     console.error(error);
     return [];
@@ -135,7 +139,7 @@ export const readImagesOf = async (pages: Page[]) => {
 };
 
 /** Downloads a page as a markdown file, or as a zip when it has images. */
-export const exportPage = async (page: Page) => {
+export const exportPage = async ({ lock: _lock, ...page }: Page) => {
   const path = `${toFileName(getTitle(page))}.md`;
   const images = await readImagesOf([page]);
 

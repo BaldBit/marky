@@ -1,3 +1,5 @@
+import { Page } from '@type/workspace.types';
+
 /** Pages and images refer to each other by id, so that renaming and moving does not break anything. */
 export const pageLink = (id: string) => `#/page/${id}`;
 export const imageLink = (id: string) => `#/image/${id}`;
@@ -7,6 +9,13 @@ const IMAGE_LINK = /#\/image\/([\w-]+)/g;
 
 export const findPageIds = (markdown: string) => Array.from(markdown.matchAll(PAGE_LINK), ([, id]) => id);
 export const findImageIds = (markdown: string) => Array.from(markdown.matchAll(IMAGE_LINK), ([, id]) => id);
+
+/** Every image that a page needs, also while its text is locked. */
+export const findImageIdsOf = ({ content, cover = '', lock }: Pick<Page, 'content' | 'cover' | 'lock'>) => [
+  ...findImageIds(content),
+  ...findImageIds(cover),
+  ...(lock?.imageIds ?? []),
+];
 
 type Resolve = (id: string) => string | undefined;
 

@@ -12,7 +12,7 @@ import {
   StoredImage,
   WorkspaceData,
 } from '@type/workspace.types';
-import { findImageIds } from '@utils/links';
+import { findImageIds, findImageIdsOf } from '@utils/links';
 import { getDescendants, isLive, sortByPosition } from '@utils/pageTree';
 import { findExcessVersions, isVersionDue } from '@utils/versions';
 
@@ -24,7 +24,7 @@ const nextPosition = (items: { position: number }[]) => Math.max(-1, ...items.ma
 
 const newSpace = (name: string, position: number): Space => ({ id: uuid.generate(), name, position });
 
-const newPage = (page: Pick<Page, 'title' | 'content' | 'position' | 'tags' | 'source'> & PageLocation): Page => {
+const newPage = (page: Omit<Page, 'id' | 'createdAt' | 'updatedAt' | 'revision'>): Page => {
   const now = Date.now();
 
   return { id: uuid.generate(), createdAt: now, updatedAt: now, revision: 1, ...page };
@@ -74,13 +74,11 @@ const siblingsAt = ({ pages }: WorkspaceData, { spaceId, parentId }: PageLocatio
 
 const addPages = async (tx: Write, location: PageLocation, inputs: NewPage[]): Promise<Page[]> => {
   const start = nextPosition(siblingsAt(await readWorkspace(tx), location));
-  const pages = inputs.map(({ id, parentId, title, content, tags, source, createdAt, originalContent }, index) => ({
-    ...newPage({ ...location, title, content, position: start + index }),
+  const pages = inputs.map(({ id, parentId, createdAt, originalContent, ...input }, index) => ({
+    ...newPage({ ...location, ...input, position: start + index }),
     ...(id && { id }),
     ...(parentId && { parentId }),
     ...(createdAt && { createdAt }),
-    tags,
-    source,
     hasOriginal: !!originalContent,
   }));
 
@@ -166,21 +164,26 @@ export const restoreVersion = (pageId: string, createdAt: number) =>
 /**
  * Stores the title and content of a page that was read at `page.revision`.
  * If the stored page has changed since, both versions are kept: the given one becomes a new page, returned as `copy`.
+ * The content of a locked page is in its lock, which is different every time it is encrypted.
  */
 export const savePage = (page: Page) =>
   transact('readwrite', async (tx): Promise<{ change: Change; copy?: Page }> => {
-    const { title, content, revision } = page;
+    const { title, content, revision, lock } = page;
     const data = await readWorkspace(tx);
     const stored = data.pages.find((item) => item.id === page.id);
 
-    if (stored && (stored.revision === revision || (stored.title === title && stored.content === content))) {
+    if (
+      stored &&
+      (stored.revision === revision || (!stored.lock && !lock && stored.title === title && stored.content === content))
+    ) {
       const isChanged = stored.title !== title || stored.content !== content;
-      if (isChanged) {
+      // The text of a locked page is not here, so there is nothing to keep of it.
+      if (isChanged && !stored.lock) {
         const cursor = await tx.objectStore('versions').openCursor(versionsOf(page.id), 'prev');
         if (isVersionDue(stored, cursor?.value, Date.now())) await addVersion(tx, stored);
       }
 
-      const saved = { ...stored, title, content, updatedAt: Date.now(), revision: stored.revision + 1 };
+      const saved = { ...stored, title, content, lock, updatedAt: Date.now(), revision: stored.revision + 1 };
       return { change: await write(tx, { pages: [saved] }) };
     }
 
@@ -192,8 +195,12 @@ export const savePage = (page: Page) =>
       ...location,
       title: stored ? `${title || 'Untitled'} (conflicting copy)` : title,
       content,
+      lock,
       tags: page.tags,
       source: page.source,
+      icon: page.icon,
+      cover: page.cover,
+      status: page.status,
       position: nextPosition(siblingsAt(data, location)),
     });
     await write(tx, { spaces: [space], pages: [copy] });
@@ -212,10 +219,40 @@ export const savePage = (page: Page) =>
 export const updateDetails = (id: string, details: PageDetails) =>
   transact('readwrite', async (tx) => {
     const page = requirePage(await readWorkspace(tx), id);
-    // Being a favourite or a template says nothing about the page itself.
-    const updatedAt = 'isFavourite' in details || 'isTemplate' in details ? page.updatedAt : Date.now();
+    // The others are about how the page is used and looks, not about what it says.
+    const updatedAt = 'tags' in details || 'source' in details ? Date.now() : page.updatedAt;
 
     return write(tx, { pages: [{ ...page, ...details, updatedAt }] });
+  });
+
+/**
+ * Stores a page as encrypted, or as readable again when there is no lock. Encrypting removes every readable copy of the
+ * text, so its history and the file it was made from go too.
+ */
+export const setLock = (id: string, revision: number, changes: Pick<Page, 'content' | 'comments' | 'lock'>) =>
+  transact('readwrite', async (tx) => {
+    const page = requirePage(await readWorkspace(tx), id);
+    if (page.revision !== revision) throw new Error('This page was changed in another tab');
+
+    if (changes.lock) {
+      await Promise.all([tx.objectStore('versions').delete(versionsOf(id)), tx.objectStore('originals').delete(id)]);
+    }
+    const rest = changes.lock && { hasOriginal: false, isTemplate: false };
+    return write(tx, { pages: [{ ...page, ...changes, ...rest, revision: revision + 1 }] });
+  });
+
+/** Changes the columns of a board. Pages in a column that got another name go with it. */
+export const updateStatuses = (spaceId: string, statuses: string[], renamed?: { from: string; to?: string }) =>
+  transact('readwrite', async (tx) => {
+    const data = await readWorkspace(tx);
+    return write(tx, {
+      spaces: [{ ...requireSpace(data, spaceId), statuses }],
+      pages: renamed
+        ? data.pages
+            .filter((page) => page.spaceId === spaceId && page.status === renamed.from)
+            .map((page) => ({ ...page, status: renamed.to }))
+        : [],
+    });
   });
 
 /** Moves a page and its subpages to another place, in front of the page `beforeId`, or last when it is null. */
@@ -307,7 +344,7 @@ export const readImages = (ids: string[]) =>
 export const removeUnusedImages = (createdBefore: number) =>
   transact('readwrite', async (tx) => {
     const { pages } = await readWorkspace(tx);
-    const used = new Set(pages.flatMap((page) => findImageIds(page.content)));
+    const used = new Set(pages.flatMap(findImageIdsOf));
     for (let cursor = await tx.objectStore('versions').openCursor(); cursor; cursor = await cursor.continue()) {
       findImageIds(cursor.value.content).forEach((id) => used.add(id));
     }

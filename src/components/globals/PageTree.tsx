@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Box, IconButton, Link, styled, useMediaQuery } from '@mui/material';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import LockIcon from '@mui/icons-material/LockOutlined';
 
 import { useStore } from '@store';
 import { OpenPage } from '@store/reducer';
@@ -9,6 +10,7 @@ import { useLocalStorage } from '@hooks/useLocalStorage';
 import { pageUrl } from '@hooks/useRoute';
 import { getAncestors, getChildren, getDescendants } from '@utils/pageTree';
 import { getTitle } from '@utils/index';
+import PageIcon from '@ui/PageIcon';
 import { tint } from '@ui/theme';
 
 import PageMenu from './PageMenu';
@@ -221,8 +223,15 @@ export default function PageTree({ spaceId, currentPageId }: Props) {
                   aria-current={page.id === currentPageId ? 'page' : undefined}
                   sx={{ flexGrow: 1, py: 0.75, font: 'inherit', fontWeight: 600 }}
                 >
+                  <PageIcon icon={page.icon} />
                   {getTitle(page)}
                 </Link>
+                {page.lock && (
+                  <LockIcon
+                    titleAccess={page.isUnlocked ? 'Unlocked for now' : 'Locked'}
+                    sx={{ fontSize: 16, opacity: 0.8 }}
+                  />
+                )}
                 <PageMenu page={page} />
               </Row>
               {isExpanded && renderPages(page.id, depth + 1)}

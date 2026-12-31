@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 import { expect, test } from 'vitest';
 
-import { Page } from '@type/workspace.types';
+import { Page, StoredImage } from '@type/workspace.types';
 
 import { findExcessVersions } from './versions';
 import { toWebsiteFiles } from './website';
@@ -98,4 +98,30 @@ test('thins out old versions, but keeps every one of the last day', () => {
   ];
 
   expect(findExcessVersions(times, now)).toEqual([times[2], times[4]]);
+});
+
+test('shows icons and covers, and leaves out the text of locked pages', () => {
+  const base = { spaceId: 's', parentId: null, createdAt: 1, updatedAt: 1, revision: 1 };
+  const image = { id: 'i1', name: 'c.png', type: 'image/png', data: new Uint8Array([1]) };
+  const files = toWebsiteFiles(
+    { id: 's', name: 'S', position: 0 },
+    [
+      { ...base, id: 'a', position: 0, title: 'A', content: 'x', icon: '🚀', cover: 'teal' },
+      {
+        ...base,
+        id: 'b',
+        position: 1,
+        title: 'B',
+        content: 'open now',
+        cover: '#/image/i1',
+        lock: { salt: '', iterations: 1, iv: '', data: 'cipher', imageIds: [] },
+      },
+    ],
+    [image as StoredImage]
+  );
+  expect(files['pages/A.html']).toContain('<h1><span aria-hidden="true">🚀</span> A</h1>');
+  expect(files['pages/A.html']).toContain('linear-gradient');
+  expect(files['pages/B.html']).toMatch(/<img class="cover" src="\.\.\/images\/[^"]+"/);
+  expect(files['pages/B.html']).toContain('This page is locked');
+  expect(files['pages/B.html']).not.toMatch(/open now|cipher/);
 });

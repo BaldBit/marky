@@ -1,10 +1,12 @@
-import { Change, Page, Space, WorkspaceData } from '@type/workspace.types';
+import { Change, Comment, Page, Space, WorkspaceData } from '@type/workspace.types';
 
 /** What is stored for a page whose title or content may have unsaved changes. */
 export type OpenPage = Page & {
-  saved: { title: string; content: string };
+  saved: { title: string; content: string; comments?: Comment[] };
   /** Goes up when the content changes from outside the editor, which then has to load it again. */
   loads: number;
+  /** Whether the password of a locked page was given, so that its text is here. It is never stored like that. */
+  isUnlocked?: boolean;
 };
 
 export type Notice = { severity: 'success' | 'info' | 'warning' | 'error'; message: string };
@@ -21,9 +23,11 @@ export type Action =
   | { type: 'LOADED'; data: WorkspaceData }
   | { type: 'LOAD_FAILED' }
   | { type: 'APPLIED'; change: Change }
-  | { type: 'EDITED'; id: string; changes: { title?: string; content?: string } }
+  | { type: 'EDITED'; id: string; changes: { title?: string; content?: string; comments?: Comment[] } }
   /** A save finished. `sent` is the page as it was when the save started. */
   | { type: 'SAVED'; sent: Page; stored: Page }
+  | { type: 'UNLOCKED'; id: string; content: string; comments?: Comment[] }
+  | { type: 'LOCKED'; id: string }
   | { type: 'CONFLICTED'; sent: OpenPage; copy: Page; change: Change }
   | { type: 'SAVE_FAILING'; isFailing: boolean }
   | { type: 'NOTICE'; notice: Notice | null };
@@ -36,11 +40,15 @@ export const initialState: State = {
   notice: null,
 };
 
-export const isModified = ({ title, content, saved }: OpenPage) => saved.title !== title || saved.content !== content;
+export const isModified = ({ title, content, comments, isUnlocked, saved }: OpenPage) =>
+  saved.title !== title ||
+  saved.content !== content ||
+  // Comments are stored at once, except for those that have to be encrypted with the text.
+  (!!isUnlocked && saved.comments !== comments);
 
 const open = (page: Page, loads = 0): OpenPage => ({
   ...page,
-  saved: { title: page.title, content: page.content },
+  saved: { title: page.title, content: page.content, comments: page.comments },
   loads,
 });
 
@@ -49,8 +57,14 @@ const merge = (current: OpenPage | undefined, stored: Page): OpenPage => {
   if (!current) return open(stored);
 
   if (isModified(current) || current.revision > stored.revision) {
-    const { title, content, revision, updatedAt, saved, loads } = current;
-    return { ...stored, title, content, revision, updatedAt, saved, loads };
+    const { title, content, revision, updatedAt, saved, loads, lock, isUnlocked } = current;
+    const comments = isUnlocked ? current.comments : stored.comments;
+    return { ...stored, title, content, comments, revision, updatedAt, saved, loads, lock, isUnlocked };
+  }
+  // The stored one has no text to show, but it is still the same.
+  if (current.isUnlocked && current.revision === stored.revision) {
+    const { content, comments, saved, loads, isUnlocked } = current;
+    return { ...stored, content, comments, saved, loads, isUnlocked };
   }
 
   return open(stored, current.loads + (current.content === stored.content ? 0 : 1));
@@ -96,6 +110,25 @@ const reducer = (state: State, action: Action): State => {
         ...state,
         pages: state.pages.map((page) => (page.id === action.id ? { ...page, ...action.changes } : page)),
       };
+    case 'UNLOCKED':
+      return {
+        ...state,
+        pages: state.pages.map((page) => {
+          if (page.id !== action.id) return page;
+          const { content, comments } = action;
+          const saved = { title: page.saved.title, content, comments };
+          return { ...page, content, comments, saved, isUnlocked: true, loads: page.loads + 1 };
+        }),
+      };
+    case 'LOCKED':
+      return {
+        ...state,
+        pages: state.pages.map((page) => {
+          if (page.id !== action.id) return page;
+          const saved = { title: page.saved.title, content: '' };
+          return { ...page, content: '', comments: undefined, saved, isUnlocked: false };
+        }),
+      };
     case 'SAVED': {
       const { sent, stored } = action;
 
@@ -105,10 +138,11 @@ const reducer = (state: State, action: Action): State => {
           page.id === stored.id
             ? {
                 ...page,
+                lock: stored.lock,
                 revision: stored.revision,
                 updatedAt: stored.updatedAt,
                 // What was sent, not what is here now, so that edits made during the save still count as unsaved.
-                saved: { title: sent.title, content: sent.content },
+                saved: { title: sent.title, content: sent.content, comments: sent.comments },
               }
             : page
         ),
@@ -123,7 +157,11 @@ const reducer = (state: State, action: Action): State => {
         ...next,
         pages: next.pages.map((page) => {
           // Edits made during the save belong to the version that became the copy.
-          if (page.id === copy.id) return { ...page, content: latest.content };
+          if (page.id === copy.id) {
+            const { content, comments, isUnlocked } = latest;
+            const saved = { ...page.saved, content: sent.content, comments: sent.comments };
+            return isUnlocked ? { ...page, content, comments, saved, isUnlocked } : { ...page, content };
+          }
           return page.id === sent.id ? { ...page, loads: latest.loads + 1 } : page;
         }),
       };

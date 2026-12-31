@@ -31,7 +31,7 @@ main ul.pages a{display:block;padding:4px 0}
 .details{color:var(--soft);font-size:15px;margin-bottom:32px}
 h1,h2,h3,h4,h5,h6{line-height:1.3;letter-spacing:-.01em;margin:1.5em 0 .5em}
 h1{font-size:1.75rem}h2{font-size:1.4rem}h3{font-size:1.2rem}
-main>h1:first-child{margin:0 0 8px;font-size:2.25rem;line-height:1.2}
+main>h1:first-child,main>.cover+h1{margin:0 0 8px;font-size:2.25rem;line-height:1.2}
 img,video{max-width:100%;height:auto;border-radius:8px}
 li:has(>input){list-style:none;margin-left:-1.5em}
 hr{border:0;border-top:1px solid var(--line);margin:2em 0}
@@ -43,6 +43,9 @@ blockquote[data-note]::before{display:block;font-weight:700;color:var(--note)}
 blockquote[data-note]>:first-child{margin-top:4px}
 blockquote[data-note]>:last-child{margin-bottom:0}
 ${notes}
+.cover{display:block;width:100%;height:160px;margin:0 0 24px;object-fit:cover;border-radius:12px}
+details{margin:1em 0;padding:8px 16px;border:1px solid var(--line);border-radius:8px}
+summary{cursor:pointer;font-weight:700}
 .diagram{margin:1em 0;padding:16px;border-radius:8px;background:#fff;text-align:center;overflow:auto}
 main table{display:block;overflow-x:auto;border-collapse:collapse}
 th,td{padding:6px 12px;border:1px solid var(--line);text-align:left}
@@ -51,6 +54,6 @@ input[type=search]{width:100%;padding:10px 16px;border:1px solid var(--soft);bor
 #results li{margin:20px 0}
 #results a{font-weight:700}
 #results p{margin:0;color:var(--soft);font-size:15px}
-@media(max-width:800px){body{display:block}nav{position:static;max-height:none;padding:8px 12px}nav label{display:block}#menu{display:block;position:absolute;opacity:0;pointer-events:none}#menu:focus-visible+label{outline:2px solid}#menu:not(:checked)~.pages{display:none}main{margin:0;min-height:80vh;padding:24px 20px 64px;border-radius:18px 18px 0 0}main>h1:first-child{font-size:1.75rem}}
+@media(max-width:800px){body{display:block}nav{position:static;max-height:none;padding:8px 12px}nav label{display:block}#menu{display:block;position:absolute;opacity:0;pointer-events:none}#menu:focus-visible+label{outline:2px solid}#menu:not(:checked)~.pages{display:none}main{margin:0;min-height:80vh;padding:24px 20px 64px;border-radius:18px 18px 0 0}main>h1:first-child,main>.cover+h1{font-size:1.75rem}}
 @media print{nav{display:none}body,main{background:none;color:#000}main{margin:0;padding:0}}
 `;

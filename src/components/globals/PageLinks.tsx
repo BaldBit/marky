@@ -6,6 +6,7 @@ import { Page } from '@type/workspace.types';
 import { getTitle } from '@utils/index';
 import { getPath } from '@utils/pageTree';
 import NavRow from '@ui/NavRow';
+import PageIcon from '@ui/PageIcon';
 import { tint } from '@ui/theme';
 
 type Props = { title: string; pages: Page[]; currentPageId?: string };
@@ -31,6 +32,7 @@ export default function PageLinks({ title, pages, currentPageId }: Props) {
           sx={{ '&[aria-current="page"]': { color: 'inherit', backgroundColor: tint(10) } }}
         >
           <Typography component="span" noWrap sx={{ font: 'inherit' }}>
+            <PageIcon icon={page.icon} />
             {getTitle(page)}
           </Typography>
         </NavRow>

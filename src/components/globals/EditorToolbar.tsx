@@ -28,8 +28,22 @@ export default function EditorToolbar({ children }: Props) {
         size="small"
         color="inherit"
         onClick={() => setIsMarkdown(!isMarkdown)}
-        // On small screens it would be past the end of the tools, so it is in the page's menu.
-        sx={{ display: { xs: isMarkdown ? 'inline-flex' : 'none', sm: 'inline-flex' } }}
+        // On small screens it would be past the end of the tools, so it is in the View menu.
+        sx={{
+          display: { xs: isMarkdown ? 'inline-flex' : 'none', sm: 'inline-flex' },
+          // Stays in sight when the tools do not fit, as beside the comments.
+          position: 'sticky',
+          right: 0,
+          bgcolor: 'background.paper',
+          borderRadius: 0,
+          // Covers the tools in the space at the end of the bar too.
+          boxShadow: ({ palette }) => `12px 0 0 ${palette.background.paper}`,
+          '&:hover': {
+            bgcolor: 'background.paper',
+            boxShadow: ({ palette }) => `12px 0 0 ${palette.background.paper}`,
+            textDecoration: 'underline',
+          },
+        }}
       >
         {isMarkdown ? 'Back to formatted text' : 'Edit as Markdown'}
       </Button>

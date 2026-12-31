@@ -5,6 +5,7 @@ import { BackupData, Page } from '@type/workspace.types';
 
 import { createBackup, parseBackup, withNewIds } from './backup';
 import { toSpaceFiles, zipFiles } from './exportFiles';
+import { addFrontMatter, readFrontMatter } from './frontMatter';
 import { createPageFrom, importFiles, ImportFile } from './importFiles';
 import { getFileNameAndExtension } from './index';
 
@@ -227,4 +228,36 @@ test('reads details written by other apps, and keeps the file when it has more o
   expect(pages[1].content).toBe('---\nnot details\n---\nbody');
   expect(pages[2].content).toBe('---\na: [\n---\nbody');
   expect(pages[3].source).toBe('https://a.b/c');
+});
+
+test('a backup keeps the look, status, comments and lock of pages', async () => {
+  const comment = { id: 'c', text: 't', quote: 'q', before: 'b', createdAt: 2, isResolved: true };
+  const full: BackupData = {
+    ...data,
+    spaces: [{ ...data.spaces[0], statuses: ['A', 'B'] }],
+    pages: [
+      { ...page('p'), icon: '🚀', cover: 'teal', status: 'A', comments: [comment] },
+      { ...page('l'), lock: { salt: 's', iterations: 5, iv: 'i', data: 'd', imageIds: ['x'] } },
+    ],
+    originals: [],
+    images: [],
+    versions: [],
+  };
+  const restored = parseBackup(createBackup(full));
+  expect(restored.spaces[0].statuses).toEqual(['A', 'B']);
+  expect(restored.pages[0]).toMatchObject({ icon: '🚀', cover: 'teal', status: 'A', comments: [comment] });
+  expect(restored.pages[1].lock).toEqual(full.pages[1].lock);
+});
+
+test('exports leave out the text of locked pages', () => {
+  const locked = { ...page('l'), lock: { salt: 's', iterations: 5, iv: 'i', data: 'cipher', imageIds: [] } };
+  const text = String(toSpaceFiles([{ ...locked, content: 'open now' }], 's', [])['l.md']);
+  expect(text).toContain('This page is locked');
+  expect(text).not.toMatch(/open now|cipher/);
+});
+
+test('front matter keeps the icon and status', () => {
+  const text = addFrontMatter({ ...page('p'), icon: '👩‍💻', status: 'In progress' }, 'x');
+  expect(readFrontMatter(text)).toMatchObject({ icon: '👩‍💻', status: 'In progress', hasMore: false, content: 'x' });
+  expect(readFrontMatter('---\nicon: LiHome\n---\nx')).toMatchObject({ icon: undefined, hasMore: true });
 });

@@ -3,10 +3,21 @@ import { createContext, ReactNode, useContext, useEffect, useMemo, useRef, useSt
 import { MAX_SAVE_DELAY, SAVE_DELAY, SAVE_RETRY_DELAY, UNUSED_IMAGE_AGE } from '@constants/index';
 import * as db from '@db/index';
 import { navigate, pageUrl } from '@hooks/useRoute';
-import { BackupData, Change, NewPage, PageDetails, PageLocation, StoredImage } from '@type/workspace.types';
+import {
+  BackupData,
+  Change,
+  Comment,
+  NewPage,
+  Page,
+  PageDetails,
+  PageLocation,
+  StoredImage,
+} from '@type/workspace.types';
 import { readLegacyFiles } from '@utils/legacyFiles';
+import { findImageIds } from '@utils/links';
+import { createLockKey, LockKey, seal, unseal } from '@utils/lock';
 
-import reducer, { Action, initialState, isModified, Notice, State } from './reducer';
+import reducer, { Action, initialState, isModified, Notice, OpenPage, State } from './reducer';
 
 type TabMessage = { change: Change } | { reload: true };
 
@@ -19,6 +30,8 @@ class Workspace {
   private saving: Promise<void> | null = null;
   private channel: BroadcastChannel | null = null;
   private hasRequestedPersistence = false;
+  /** The keys of the pages that are unlocked. They are only ever here, and gone when the tab closes. */
+  private keys = new Map<string, LockKey>();
 
   constructor(private onChange: (state: State) => void) {}
 
@@ -120,13 +133,29 @@ class Workspace {
     return !this.state.pages.some(isModified);
   };
 
+  /** What is stored of a page. The text of a locked one is encrypted first. */
+  private async toStored({ saved: _saved, loads: _loads, isUnlocked, ...page }: OpenPage): Promise<Page> {
+    if (!isUnlocked) return page;
+
+    const key = this.keys.get(page.id);
+    if (!key) throw new Error('The key of a locked page is gone');
+    const { content, comments } = page;
+    return {
+      ...page,
+      content: '',
+      comments: undefined,
+      lock: await seal({ content, comments }, key, findImageIds(content)),
+    };
+  }
+
   private async saveModified() {
     try {
       for (const sent of this.state.pages.filter(isModified)) {
-        const { saved: _saved, loads: _loads, ...page } = sent;
-        const { change, copy } = await db.savePage(page);
+        const { change, copy } = await db.savePage(await this.toStored(sent));
 
         if (copy) {
+          const key = this.keys.get(sent.id);
+          if (key && copy.lock) this.keys.set(copy.id, key);
           this.dispatch({ type: 'CONFLICTED', sent, copy, change });
           if (window.location.hash === pageUrl(sent.id)) navigate(pageUrl(copy.id));
           this.notify('warning', `This page was changed in another tab. Your version was kept as “${copy.title}”.`);
@@ -151,6 +180,62 @@ class Workspace {
     (await this.run(() => db.createPages(location, pages, images)))?.pages ?? [];
 
   updateDetails = (id: string, details: PageDetails) => this.run(() => db.updateDetails(id, details));
+
+  /** Comments on a locked page are encrypted with its text, so they are saved like it. */
+  setComments = (id: string, comments: Comment[]) => {
+    if (!this.find(id)?.isUnlocked) return this.updateDetails(id, { comments });
+    this.dispatch({ type: 'EDITED', id, changes: { comments } });
+    return this.save();
+  };
+
+  updateStatuses = (spaceId: string, statuses: string[], renamed?: { from: string; to?: string }) =>
+    this.run(() => db.updateStatuses(spaceId, statuses, renamed));
+
+  private find(id: string) {
+    return this.state.pages.find((page) => page.id === id);
+  }
+
+  /** Encrypts a page with a password. After this it has to be unlocked to be read. */
+  addPassword = async (id: string, password: string) => {
+    const key = await createLockKey(password);
+    return this.run(async () => {
+      if (!(await this.save())) throw new Error('There are unsaved changes that could not be saved');
+      const page = this.find(id);
+      if (!page || page.lock) throw new Error('This page was changed in another tab');
+      const { content, comments, revision } = page;
+      const lock = await seal({ content, comments }, key, findImageIds(content));
+      return db.setLock(id, revision, { content: '', comments: undefined, lock });
+    });
+  };
+
+  /** Decrypts a page in this tab, until it is locked again or the tab closes. Fails when the password is wrong. */
+  unlock = async (id: string, password: string) => {
+    const page = this.find(id);
+    if (!page?.lock || page.isUnlocked) return;
+    const { content, comments, key } = await unseal(page.lock, password);
+    // It may have been saved in another tab in the meantime.
+    if (this.find(id)?.lock !== page.lock) throw new Error('This page was changed in another tab. Try again.');
+    this.keys.set(id, key);
+    this.dispatch({ type: 'UNLOCKED', id, content, comments });
+  };
+
+  lockAgain = async (id: string) => {
+    if (!(await this.save())) return this.notify('error', 'Not locked yet, because the page could not be saved');
+    this.keys.delete(id);
+    this.dispatch({ type: 'LOCKED', id });
+  };
+
+  /** Stores an unlocked page as readable again. */
+  removePassword = (id: string) =>
+    this.run(async () => {
+      if (!(await this.save())) throw new Error('There are unsaved changes that could not be saved');
+      const page = this.find(id);
+      if (!page?.isUnlocked) throw new Error('The page is locked');
+      const { content, comments, revision } = page;
+      const change = await db.setLock(id, revision, { content, comments, lock: undefined });
+      this.keys.delete(id);
+      return change;
+    });
 
   /** What is typed is stored first, so that it becomes a version too. */
   restoreVersion = async (id: string, createdAt: number) =>

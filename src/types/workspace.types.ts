@@ -3,7 +3,24 @@ export type Space = {
   name: string;
   position: number;
   deletedAt?: number;
+  /** The columns of the board, in order. Left out until they are changed. */
+  statuses?: string[];
 };
+
+/** A remark beside the text. It finds its place by the words it is about, so the text itself stays clean. */
+export type Comment = {
+  id: string;
+  text: string;
+  /** The words it is about, or empty for the whole page. */
+  quote: string;
+  /** What comes before the quote, to tell it from the same words elsewhere. */
+  before: string;
+  createdAt: number;
+  isResolved?: boolean;
+};
+
+/** The encrypted text and comments of a page, and what is needed besides the password to read them. */
+export type PageLock = { salt: string; iterations: number; iv: string; data: string; imageIds: string[] };
 
 export type Page = {
   id: string;
@@ -28,10 +45,22 @@ export type Page = {
   isFavourite?: boolean;
   /** Whether new pages can start as a copy of this one. */
   isTemplate?: boolean;
+  /** An emoji. */
+  icon?: string;
+  /** The name of a color, or the link to an image. */
+  cover?: string;
+  /** The column of the board that it is in. */
+  status?: string;
+  comments?: Comment[];
+  /** Set on a page with a password. What is stored has no content or comments then. */
+  lock?: PageLock;
 };
 
 /** What is known about a page besides its title and content. */
-export type PageDetails = Pick<Page, 'tags' | 'source' | 'isFavourite' | 'isTemplate'>;
+export type PageDetails = Pick<
+  Page,
+  'tags' | 'source' | 'isFavourite' | 'isTemplate' | 'icon' | 'cover' | 'status' | 'comments'
+>;
 
 export type Original = { pageId: string; content: string };
 
@@ -58,6 +87,9 @@ export type NewPage = {
   originalContent?: string;
   tags?: string[];
   source?: string;
+  icon?: string;
+  cover?: string;
+  status?: string;
   /** Set for a page that existed before it was imported. */
   createdAt?: number;
 };
