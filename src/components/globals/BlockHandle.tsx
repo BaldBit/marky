@@ -9,6 +9,8 @@ import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext
 import { addComposerChild$, realmPlugin } from '@mdxeditor/editor';
 import { $getNodeByKey, $getRoot, $getSelection, $isRangeSelection, LexicalEditor } from 'lexical';
 
+import { EASE_OUT, getPlaces, glide } from '@utils/motion';
+
 const WIDTH = 24;
 const DRAG_START = 4;
 /** Near the edge of the page, it scrolls while a block is dragged. */
@@ -16,15 +18,21 @@ const SCROLL_EDGE = 72;
 const SCROLL_STEP = 10;
 
 /** Moves a block of the page in front of the one at the index, or to the end. */
-const moveBlock = (editor: LexicalEditor, key: string, getIndex: (from: number) => number) =>
-  editor.update(() => {
-    const blocks = $getRoot().getChildren();
-    const from = blocks.findIndex((block) => block.getKey() === key);
-    const to = getIndex(from);
-    if (from === -1 || to < 0 || to > blocks.length || to === from || to === from + 1) return;
-    if (to === blocks.length) blocks[to - 1].insertAfter(blocks[from]);
-    else blocks[to].insertBefore(blocks[from]);
-  });
+const moveBlock = (editor: LexicalEditor, key: string, getIndex: (from: number) => number) => {
+  const root = editor.getRootElement();
+  const before = getPlaces(root?.children ?? []);
+  editor.update(
+    () => {
+      const blocks = $getRoot().getChildren();
+      const from = blocks.findIndex((block) => block.getKey() === key);
+      const to = getIndex(from);
+      if (from === -1 || to < 0 || to > blocks.length || to === from || to === from + 1) return;
+      if (to === blocks.length) blocks[to - 1].insertAfter(blocks[from]);
+      else blocks[to].insertBefore(blocks[from]);
+    },
+    { onUpdate: () => glide(before, root?.children ?? []) }
+  );
+};
 
 const moveUp = (from: number) => from - 1;
 const moveDown = (from: number) => from + 2;
@@ -50,7 +58,7 @@ function BlockHandle() {
   // What is behind the menu says that the pointer left.
   const isMenuOpen = useRef(false);
   isMenuOpen.current = !!menuAnchor;
-  const drag = useRef<{ key: string; y: number; isMoving: boolean; index: number } | null>(null);
+  const drag = useRef<{ key: string; y: number; isMoving: boolean; index: number; fade?: Animation } | null>(null);
   const container = root?.parentElement;
 
   useEffect(() => editor.registerRootListener(setRoot), [editor]);
@@ -128,6 +136,9 @@ function BlockHandle() {
     const current = drag.current;
     if (!current || (!current.isMoving && Math.abs(event.clientY - current.y) < DRAG_START)) return;
     current.isMoving = true;
+    current.fade ??= editor
+      .getElementByKey(current.key)
+      ?.animate({ opacity: 0.35 }, { duration: 150, fill: 'forwards' });
 
     const scroller = root.closest<HTMLElement>('[data-page-scroller]');
     if (scroller) {
@@ -144,6 +155,7 @@ function BlockHandle() {
   };
 
   const stop = () => {
+    drag.current?.fade?.cancel();
     drag.current = null;
     setLineTop(null);
   };
@@ -183,6 +195,7 @@ function BlockHandle() {
           color: 'text.secondary',
           cursor: lineTop === null ? 'grab' : 'grabbing',
           touchAction: 'none',
+          transition: 'background-color 0.15s',
           '&:hover': { bgcolor: 'action.hover' },
         }}
       >
@@ -199,6 +212,7 @@ function BlockHandle() {
             borderRadius: 3,
             bgcolor: 'primary.main',
             pointerEvents: 'none',
+            transition: `top 0.15s ${EASE_OUT}`,
           }}
         />
       )}

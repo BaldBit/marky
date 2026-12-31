@@ -3,6 +3,8 @@ import { ListItemIcon, ListItemText, MenuItem, MenuList, Paper, Popper } from '@
 import { LexicalTypeaheadMenuPlugin, MenuOption, MenuTextMatch } from '@lexical/react/LexicalTypeaheadMenuPlugin';
 import { TextNode } from 'lexical';
 
+import { dropIn } from '@ui/theme';
+
 export class TypeaheadOption extends MenuOption {
   constructor(key: string, readonly title: string, readonly detail?: string, readonly picture?: ReactNode) {
     super(key);
@@ -50,6 +52,7 @@ export default function TypeaheadMenu<T extends TypeaheadOption>({
                 maxWidth: '90vw',
                 maxHeight: 320,
                 overflow: 'auto',
+                animation: dropIn,
                 my: 0.5,
                 border: 1,
                 borderColor: 'divider',

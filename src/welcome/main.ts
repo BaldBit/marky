@@ -4,7 +4,9 @@ import './welcome.css';
 import { canInstall, install, subscribeToInstallPrompt } from '@utils/installPrompt';
 
 import { setUpDemo } from './demo';
-import { isReduced, pause, typeInto } from './motion';
+import { isReduced } from '@utils/motion';
+
+import { pause, typeInto } from './motion';
 
 const all = <T extends Element = HTMLElement>(selector: string, root: ParentNode = document) =>
   Array.from(root.querySelectorAll<T>(selector));

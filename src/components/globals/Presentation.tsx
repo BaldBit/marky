@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Box, Button, Dialog, Stack, Typography } from '@mui/material';
+import { Box, Button, Dialog, keyframes, Stack, Typography } from '@mui/material';
 
 import { Page } from '@type/workspace.types';
 import { getTitle } from '@utils/index';
+import { EASE_OUT } from '@utils/motion';
 import { toSlides } from '@utils/slides';
 import MarkdownPreview from '@ui/MarkdownPreview';
 import PageIcon from '@ui/PageIcon';
+
+const arrive = keyframes({ from: { opacity: 0, transform: 'translateX(var(--from))' } });
 
 type Props = { page: Page; onClose: () => void };
 
@@ -14,8 +17,12 @@ export default function Presentation({ page, onClose }: Props) {
   // What is presented does not change in the middle of it.
   const slides = useMemo(() => toSlides(page.content), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [index, setIndex] = useState(0);
+  const [isBack, setIsBack] = useState(false);
   const last = slides.length;
-  const go = (by: number) => setIndex((current) => Math.min(last, Math.max(0, current + by)));
+  const go = (by: number) => {
+    setIsBack(by < 0);
+    setIndex((current) => Math.min(last, Math.max(0, current + by)));
+  };
 
   useEffect(() => {
     let wasFull = false;
@@ -60,7 +67,12 @@ export default function Presentation({ page, onClose }: Props) {
         sx={{ px: 'max(24px, 8vw)', py: 'max(24px, 6vh)' }}
       >
         {/* Centers what fits, and scrolls from the top what does not. */}
-        <Box m="auto" width="100%" maxWidth={1200}>
+        <Box
+          m="auto"
+          width="100%"
+          maxWidth={1200}
+          sx={{ '--from': isBack ? '-48px' : '48px', animation: `${arrive} 0.35s ${EASE_OUT}` }}
+        >
           {index === 0 ? (
             <Typography component="h1" fontWeight={700} fontSize="clamp(2rem, 7vw, 5rem)" lineHeight={1.15}>
               <PageIcon icon={page.icon} />

@@ -1,10 +1,25 @@
-import { alpha, createTheme, Theme } from '@mui/material';
+import { alpha, createTheme, keyframes, Theme } from '@mui/material';
 import { teal } from '@mui/material/colors';
 
+import { EASE_OUT } from '@utils/motion';
 import { NOTE_COLORS, NOTE_LABELS, NoteType } from '@utils/notes';
 
 /** A shade of the text color, so that it shows on the teal frame as well as on the page. */
 export const tint = (percent: number) => `color-mix(in srgb, currentColor ${percent}%, transparent)`;
+
+const rise = keyframes({ from: { opacity: 0, transform: 'translateY(10px)' } });
+const drop = keyframes({ from: { opacity: 0, transform: 'translateY(-8px)' } });
+
+/** For what replaces something else, such as another page. */
+export const riseIn = `${rise} 0.32s ${EASE_OUT} backwards`;
+/** For what opens below something, such as a menu. */
+export const dropIn = `${drop} 0.22s ${EASE_OUT} backwards`;
+
+/** Turns the arrow of something that opens and closes. */
+export const turn = (degrees: number) => ({
+  transform: degrees ? `rotate(${degrees}deg)` : 'none',
+  transition: `transform 0.25s ${EASE_OUT}`,
+});
 
 export const READING_WIDTH = 760;
 
@@ -60,7 +75,24 @@ const createAppTheme = (mode: 'light' | 'dark') => {
       MuiPaper: { styleOverrides: { root: { backgroundImage: 'none' } } },
       MuiPopover: { styleOverrides: { paper: { backgroundColor: raised } } },
       MuiAutocomplete: { styleOverrides: { paper: { backgroundColor: raised } } },
-      MuiMenu: { defaultProps: { slotProps: { paper: { sx: { minWidth: 200, maxHeight: '70vh' } } } } },
+      MuiMenu: {
+        defaultProps: {
+          transitionDuration: { enter: 240, exit: 150 },
+          slotProps: { paper: { sx: { minWidth: 200, maxHeight: '70vh' } } },
+        },
+        styleOverrides: {
+          // The items follow the menu, one shortly after the other.
+          list: {
+            '& > *': { animation: dropIn, animationDelay: '0.16s' },
+            ...Object.fromEntries(
+              Array.from({ length: 6 }, (_, index) => [
+                `& > :nth-of-type(${index + 1})`,
+                { animationDelay: `${0.03 + index * 0.025}s` },
+              ])
+            ),
+          },
+        },
+      },
       MuiTextField: { defaultProps: { size: 'small' } },
       MuiListItemButton: { styleOverrides: { root: { borderRadius: 10 } } },
       MuiDialog: {
@@ -68,11 +100,12 @@ const createAppTheme = (mode: 'light' | 'dark') => {
           paper: ({ theme }) => ({
             borderRadius: 16,
             backgroundColor: raised,
+            animation: riseIn,
             [theme.breakpoints.down('sm')]: {
               '&:not(.MuiDialog-paperFullScreen)': { margin: 16, width: 'calc(100% - 32px)' },
             },
           }),
-          paperFullScreen: { borderRadius: 0 },
+          paperFullScreen: { borderRadius: 0, animation: 'none' },
         },
       },
       MuiDialogActions: { styleOverrides: { root: { padding: '12px 24px', flexWrap: 'wrap', gap: 8 } } },

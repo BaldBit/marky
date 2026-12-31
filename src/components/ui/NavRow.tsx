@@ -16,6 +16,7 @@ const NavRow = styled(ButtonBase)(({ theme }) => ({
   fontSize: '0.9375rem',
   fontWeight: 600,
   textAlign: 'left',
+  transition: 'background-color 0.15s, color 0.15s',
   '&:hover': { backgroundColor: tint(10) },
   '&[aria-current="page"]': {
     color: theme.palette.text.primary,

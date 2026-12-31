@@ -3,6 +3,8 @@ import { Button, IconButton, ListItemIcon, Menu, MenuItem, Switch } from '@mui/m
 import ExpandMoreIcon from '@mui/icons-material/ExpandMoreRounded';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 
+import { turn } from './theme';
+
 export type Action = {
   label: string;
   icon?: ReactNode;
@@ -37,7 +39,12 @@ export default function ActionMenu({ label, text, actions }: Props) {
   return (
     <>
       {text ? (
-        <Button {...triggerProps} variant="text" endIcon={<ExpandMoreIcon />} sx={{ px: 1.5, flexShrink: 0 }}>
+        <Button
+          {...triggerProps}
+          variant="text"
+          endIcon={<ExpandMoreIcon sx={turn(anchor ? 180 : 0)} />}
+          sx={{ px: 1.5, flexShrink: 0 }}
+        >
           {text}
         </Button>
       ) : (

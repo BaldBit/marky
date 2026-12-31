@@ -38,6 +38,7 @@ import { Page } from '@type/workspace.types';
 import { DIAGRAM_LANGUAGE } from '@utils/diagrams';
 import { getImagePreview, storeImageFile } from '@utils/images';
 import { count } from '@utils/index';
+import { EASE_OUT } from '@utils/motion';
 import { convertCopiedHtml, hasText } from '@utils/richPaste';
 import { prepareSections } from '@utils/sections';
 
@@ -292,6 +293,8 @@ const MDContainer = styled('div')(({ theme }) => ({
     minHeight: '60vh',
     // The page sets the room that the cards beside the text need, where the margins are too small for them.
     padding: `24px max(${readingColumn}, var(--room-right, 0px)) 96px max(${readingColumn}, var(--room-left, 0px))`,
+    // Makes room for the cards beside the text.
+    transition: `padding 0.28s ${EASE_OUT}`,
     ...documentStyles(theme),
     // Lines the checkboxes up with their text.
     '[role="checkbox"]::before, [role="checkbox"]::after': { translate: '0 0.35em' },

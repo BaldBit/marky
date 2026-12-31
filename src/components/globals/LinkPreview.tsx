@@ -7,6 +7,7 @@ import { findPageIds } from '@utils/links';
 import { getPath, isLive } from '@utils/pageTree';
 import MarkdownPreview from '@ui/MarkdownPreview';
 import PageIcon from '@ui/PageIcon';
+import { dropIn } from '@ui/theme';
 
 const OPEN_DELAY = 500;
 /** Leaves time to move the pointer from the link to the preview. */
@@ -79,6 +80,7 @@ export default function LinkPreview() {
           maxWidth: '90vw',
           maxHeight: 320,
           overflow: 'auto',
+          animation: dropIn,
           my: 1,
           p: 2,
           border: 1,

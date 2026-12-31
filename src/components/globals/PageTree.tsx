@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Box, IconButton, Link, styled, useMediaQuery } from '@mui/material';
+import { Box, Collapse, IconButton, Link, styled, useMediaQuery } from '@mui/material';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import LockIcon from '@mui/icons-material/LockOutlined';
 
@@ -10,8 +10,9 @@ import { useLocalStorage } from '@hooks/useLocalStorage';
 import { pageUrl } from '@hooks/useRoute';
 import { getAncestors, getChildren, getDescendants } from '@utils/pageTree';
 import { getTitle } from '@utils/index';
+import Glide from '@ui/Glide';
 import PageIcon from '@ui/PageIcon';
-import { tint } from '@ui/theme';
+import { tint, turn } from '@ui/theme';
 
 import PageMenu from './PageMenu';
 
@@ -173,6 +174,7 @@ export default function PageTree({ spaceId, currentPageId }: Props) {
             <li key={page.id}>
               <Row
                 data-page-id={page.id}
+                data-glide
                 // Some phones have a dragging of their own, which would get in the way.
                 draggable={hasMouse}
                 isCurrent={page.id === currentPageId}
@@ -208,10 +210,7 @@ export default function PageTree({ spaceId, currentPageId }: Props) {
                   onClick={() => setExpanded(page.id, !isExpanded)}
                   sx={{ p: 0.25, visibility: hasChildren ? 'visible' : 'hidden' }}
                 >
-                  <ChevronRightIcon
-                    fontSize="small"
-                    sx={{ transform: isExpanded ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s' }}
-                  />
+                  <ChevronRightIcon fontSize="small" sx={turn(isExpanded ? 90 : 0)} />
                 </IconButton>
                 <Link
                   href={pageUrl(page.id)}
@@ -234,7 +233,11 @@ export default function PageTree({ spaceId, currentPageId }: Props) {
                 )}
                 <PageMenu page={page} />
               </Row>
-              {isExpanded && renderPages(page.id, depth + 1)}
+              {hasChildren && (
+                <Collapse in={isExpanded} unmountOnExit>
+                  {renderPages(page.id, depth + 1)}
+                </Collapse>
+              )}
             </li>
           );
         })}
@@ -244,7 +247,7 @@ export default function PageTree({ spaceId, currentPageId }: Props) {
 
   return (
     <nav ref={nav} aria-label="Pages">
-      {renderPages(null, 0)}
+      <Glide root={nav}>{renderPages(null, 0)}</Glide>
     </nav>
   );
 }
@@ -272,6 +275,7 @@ const Row = styled('div', { shouldForwardProp: (prop) => prop !== 'isCurrent' &&
       after: '0 2px 0 #80cbc4',
       inside: 'inset 0 0 0 2px #80cbc4',
     }[dropPlace],
+  transition: 'background-color 0.15s, color 0.15s, box-shadow 0.15s, opacity 0.2s',
   '&:hover': {
     backgroundColor: isCurrent ? theme.palette.background.paper : tint(10),
   },

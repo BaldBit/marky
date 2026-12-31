@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Box, Button, Chip, Link, MenuItem, Stack, TextField, Typography } from '@mui/material';
+import { useMemo, useRef, useState } from 'react';
+import { Box, Button, Chip, Collapse, Link, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/AddRounded';
 
 import { useStore } from '@store';
@@ -9,8 +9,10 @@ import { pageUrl } from '@hooks/useRoute';
 import { Space } from '@type/workspace.types';
 import { getStatuses } from '@utils/board';
 import { getTitle } from '@utils/index';
+import { EASE_OUT } from '@utils/motion';
 import { getAncestors, getLivePages, getPath } from '@utils/pageTree';
 import ActionMenu from '@ui/ActionMenu';
+import Glide from '@ui/Glide';
 import NameDialog from '@ui/NameDialog';
 import PageIcon from '@ui/PageIcon';
 import { tint } from '@ui/theme';
@@ -29,6 +31,7 @@ export default function BoardView({ space }: Props) {
   const [parentId, setParentId] = useState('');
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dropColumn, setDropColumn] = useState<string | null>(null);
+  const board = useRef<HTMLDivElement>(null);
   // The column to rename, or null for a new one.
   const [named, setNamed] = useState<{ status: string | null } | null>(null);
 
@@ -95,10 +98,15 @@ export default function BoardView({ space }: Props) {
     if (page && (page.status ?? NONE) !== column) workspace.updateDetails(page.id, { status: column || undefined });
   };
 
+  const draggedPage = pages.find(({ id }) => id === draggedId);
+  const isDropTarget = (column: string) =>
+    !!draggedPage && dropColumn === column && (draggedPage.status ?? NONE) !== column;
+
   const renderCard = (page: OpenPage) => (
     <Box
       key={page.id}
       component="li"
+      data-glide
       draggable
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = 'move';
@@ -118,6 +126,14 @@ export default function BoardView({ space }: Props) {
         bgcolor: 'background.paper',
         cursor: 'grab',
         opacity: page.id === draggedId ? 0.4 : 1,
+        transform: page.id === draggedId ? 'scale(0.97)' : 'none',
+        transition: `transform 0.2s ${EASE_OUT}, box-shadow 0.2s, opacity 0.2s`,
+        '@media (hover: hover)': {
+          '&:hover': {
+            transform: draggedId ? undefined : 'translateY(-2px)',
+            boxShadow: '0 6px 16px rgba(0, 0, 0, 0.12)',
+          },
+        },
       }}
     >
       <Link
@@ -182,86 +198,99 @@ export default function BoardView({ space }: Props) {
           Add column
         </Button>
       </Stack>
-      <Stack
-        direction="row"
-        flexGrow={1}
-        minHeight={0}
-        gap={1.5}
-        px={{ xs: 2.5, md: 4 }}
-        pb={2}
-        // One column at a time on a phone, with the next one just showing.
-        sx={{ overflowX: 'auto', scrollSnapType: { xs: 'x proximity', md: 'none' }, scrollPaddingInline: 20 }}
-      >
-        {[NONE, ...statuses].map((column, index) => {
-          const inColumn = cards.filter((page) => (page.status ?? NONE) === column);
-          const name = column || 'No status';
+      <Glide root={board}>
+        <Stack
+          ref={board}
+          direction="row"
+          flexGrow={1}
+          minHeight={0}
+          gap={1.5}
+          px={{ xs: 2.5, md: 4 }}
+          pb={2}
+          // One column at a time on a phone, with the next one just showing.
+          sx={{ overflowX: 'auto', scrollSnapType: { xs: 'x proximity', md: 'none' }, scrollPaddingInline: 20 }}
+        >
+          {[NONE, ...statuses].map((column, index) => {
+            const inColumn = cards.filter((page) => (page.status ?? NONE) === column);
+            const name = column || 'No status';
+            const later = draggedPage ? inColumn.findIndex((page) => page.updatedAt < draggedPage.updatedAt) : 0;
+            const slot = later === -1 ? inColumn.length : later;
 
-          return (
-            <Stack
-              key={column}
-              component="section"
-              aria-label={name}
-              onDragOver={(event) => {
-                if (!draggedId) return;
-                event.preventDefault();
-                if (dropColumn !== column) setDropColumn(column);
-              }}
-              onDrop={(event) => {
-                event.preventDefault();
-                handleOnDrop(column);
-              }}
-              sx={{
-                flex: { xs: '0 0 82%', sm: '0 0 280px' },
-                minHeight: 0,
-                borderRadius: 1.5,
-                bgcolor: tint(5),
-                scrollSnapAlign: 'start',
-                boxShadow: (theme) =>
-                  draggedId && dropColumn === column ? `inset 0 0 0 2px ${theme.palette.primary.main}` : 'none',
-              }}
-            >
-              <Stack direction="row" alignItems="center" spacing={1} pl={2} pr={1} minHeight={48} flexShrink={0}>
-                <Typography component="h2" fontWeight={700} noWrap>
-                  {name}
-                </Typography>
-                <Typography variant="body2" color="text.secondary" flexGrow={1}>
-                  {inColumn.length}
-                </Typography>
-                {column && (
-                  <ActionMenu
-                    label={`Actions for the column ${name}`}
-                    actions={[
-                      { label: 'Rename', onClick: () => setNamed({ status: column }) },
-                      ...(index > 1 ? [{ label: 'Move left', onClick: () => handleOnMove(column, -1) }] : []),
-                      ...(index < statuses.length
-                        ? [{ label: 'Move right', onClick: () => handleOnMove(column, 1) }]
-                        : []),
-                      { label: 'Remove column, keep its pages', onClick: () => handleOnRemove(column) },
-                    ]}
-                  />
-                )}
-              </Stack>
-              <Stack component="ul" flexGrow={1} minHeight={0} overflow="auto" gap={1} m={0} px={1} py={0.25}>
-                {inColumn.map(renderCard)}
-              </Stack>
-              <Button
-                variant="text"
-                color="inherit"
-                startIcon={<AddIcon />}
-                onClick={() =>
-                  createPage(
-                    { spaceId: space.id, parentId: parent?.id ?? null },
-                    { title: '', content: '', status: column || undefined }
-                  )
-                }
-                sx={{ m: 0.5, flexShrink: 0, justifyContent: 'flex-start' }}
+            return (
+              <Stack
+                key={column}
+                component="section"
+                aria-label={name}
+                onDragOver={(event) => {
+                  if (!draggedId) return;
+                  event.preventDefault();
+                  if (dropColumn !== column) setDropColumn(column);
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  handleOnDrop(column);
+                }}
+                sx={{
+                  flex: { xs: '0 0 82%', sm: '0 0 280px' },
+                  minHeight: 0,
+                  borderRadius: 1.5,
+                  bgcolor: tint(5),
+                  scrollSnapAlign: 'start',
+                  transition: 'box-shadow 0.2s',
+                  boxShadow: (theme) =>
+                    draggedId && dropColumn === column ? `inset 0 0 0 2px ${theme.palette.primary.main}` : 'none',
+                }}
               >
-                Add a page
-              </Button>
-            </Stack>
-          );
-        })}
-      </Stack>
+                <Stack direction="row" alignItems="center" spacing={1} pl={2} pr={1} minHeight={48} flexShrink={0}>
+                  <Typography component="h2" fontWeight={700} noWrap>
+                    {name}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary" flexGrow={1}>
+                    {inColumn.length}
+                  </Typography>
+                  {column && (
+                    <ActionMenu
+                      label={`Actions for the column ${name}`}
+                      actions={[
+                        { label: 'Rename', onClick: () => setNamed({ status: column }) },
+                        ...(index > 1 ? [{ label: 'Move left', onClick: () => handleOnMove(column, -1) }] : []),
+                        ...(index < statuses.length
+                          ? [{ label: 'Move right', onClick: () => handleOnMove(column, 1) }]
+                          : []),
+                        { label: 'Remove column, keep its pages', onClick: () => handleOnRemove(column) },
+                      ]}
+                    />
+                  )}
+                </Stack>
+                <Stack component="ul" flexGrow={1} minHeight={0} overflow="auto" gap={1} m={0} px={1} py={0.25}>
+                  {inColumn.slice(0, slot).map(renderCard)}
+                  {draggedPage && (
+                    // Opens where the card will be. Its margin takes back the gap that the list adds.
+                    <Collapse component="li" in={isDropTarget(column)} sx={{ flexShrink: 0, mb: -1 }}>
+                      <Box mb={1} height={64} border="2px dashed" borderColor="primary.main" borderRadius={1} />
+                    </Collapse>
+                  )}
+                  {inColumn.slice(slot).map(renderCard)}
+                </Stack>
+                <Button
+                  variant="text"
+                  color="inherit"
+                  startIcon={<AddIcon />}
+                  onClick={() =>
+                    createPage(
+                      { spaceId: space.id, parentId: parent?.id ?? null },
+                      { title: '', content: '', status: column || undefined }
+                    )
+                  }
+                  sx={{ m: 0.5, flexShrink: 0, justifyContent: 'flex-start' }}
+                >
+                  Add a page
+                </Button>
+              </Stack>
+            );
+          })}
+        </Stack>
+      </Glide>
       {named && (
         <NameDialog
           title={named.status === null ? 'New column' : 'Rename column'}

@@ -1,4 +1,4 @@
-import { isReduced } from './motion';
+import { isReduced } from '@utils/motion';
 
 /**
  * The small copy of the app at the top. Its scenes are animated by the styles, and so is the bar under the name of a

@@ -21,6 +21,7 @@ import {
   realmPlugin,
 } from '@mdxeditor/editor';
 
+import { EASE_OUT, isReduced } from '@utils/motion';
 import { toSummary } from '@utils/sections';
 
 import { $getPlace, $leaveContainer, MarkdownState } from './NotePlugin';
@@ -83,7 +84,23 @@ class SectionNode extends ElementNode {
   }
 }
 
-const toggle = (title: HTMLElement) => title.parentElement?.toggleAttribute('data-open');
+const toggle = (title: HTMLElement) => {
+  const section = title.parentElement;
+  if (!section) return;
+  const isOpen = section.hasAttribute('data-open');
+  const parts = Array.from(section.children).filter((part) => part !== title);
+  const from = section.offsetHeight;
+  const shown = parts.map((part) => getComputedStyle(part).display);
+  section.toggleAttribute('data-open');
+  if (isReduced()) return;
+
+  const timing = { duration: 240, easing: EASE_OUT };
+  section.animate({ height: [`${from}px`, `${section.offsetHeight}px`], overflow: ['hidden', 'hidden'] }, timing);
+  parts.forEach((part, index) =>
+    // What closes is already hidden, but stays in sight until the section has closed over it.
+    part.animate(isOpen ? { opacity: [1, 0], display: [shown[index], shown[index]] } : { opacity: [0, 1] }, timing)
+  );
+};
 
 /** The title, which is plain text. */
 class SectionTitleNode extends ElementNode {

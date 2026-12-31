@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Box, ButtonBase, IconButton, Stack, Typography } from '@mui/material';
+import { Box, ButtonBase, Collapse, IconButton, Stack, Typography } from '@mui/material';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 
 import { OpenPage } from '@store/reducer';
 import { useEditorView } from '@hooks/useEditorView';
 import { useFocusMode } from '@hooks/useFocusMode';
+import { isReduced } from '@utils/motion';
 import { buildOutline, Heading, OutlineNode } from '@utils/outline';
-import { tint } from '@ui/theme';
+import { tint, turn } from '@ui/theme';
 
 import SidePanel from './SidePanel';
 
@@ -70,8 +71,6 @@ export default function Outline({ page }: Props) {
     return () => scroller.removeEventListener('scroll', update);
   }, [isShown, headings]);
 
-  if (!isShown) return null;
-
   const handleOnPick = (element: HTMLElement) => {
     picked.current = element;
     setCurrent(element);
@@ -79,8 +78,7 @@ export default function Outline({ page }: Props) {
     for (let node = element.parentElement; node; node = node.parentElement) {
       if (node.dataset.section !== undefined) node.setAttribute('data-open', '');
     }
-    const isReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    element.scrollIntoView({ block: 'start', behavior: isReduced ? 'auto' : 'smooth' });
+    element.scrollIntoView({ block: 'start', behavior: isReduced() ? 'auto' : 'smooth' });
   };
 
   const renderNodes = (nodes: Node[], depth: number) => (
@@ -100,6 +98,7 @@ export default function Outline({ page }: Props) {
               sx={{
                 pl: `${depth * INDENT}px`,
                 borderRadius: 1,
+                transition: 'background-color 0.2s, color 0.2s',
                 color: isCurrent ? 'primary.main' : 'text.primary',
                 bgcolor: isCurrent ? tint(10) : undefined,
                 '&:hover': { bgcolor: tint(isCurrent ? 14 : 6) },
@@ -115,10 +114,7 @@ export default function Outline({ page }: Props) {
                 }
                 sx={{ p: 0.25, visibility: children.length ? 'visible' : 'hidden' }}
               >
-                <ChevronRightIcon
-                  fontSize="small"
-                  sx={{ transform: isCollapsed ? 'none' : 'rotate(90deg)', transition: 'transform 0.15s' }}
-                />
+                <ChevronRightIcon fontSize="small" sx={turn(isCollapsed ? 0 : 90)} />
               </IconButton>
               <ButtonBase
                 title={text}
@@ -139,7 +135,11 @@ export default function Outline({ page }: Props) {
                 </Typography>
               </ButtonBase>
             </Stack>
-            {!!children.length && !isCollapsed && renderNodes(children, depth + 1)}
+            {!!children.length && (
+              <Collapse in={!isCollapsed} unmountOnExit>
+                {renderNodes(children, depth + 1)}
+              </Collapse>
+            )}
           </li>
         );
       })}
@@ -147,7 +147,7 @@ export default function Outline({ page }: Props) {
   );
 
   return (
-    <SidePanel side="left" title="Outline" onHide={() => setHasOutline(false)}>
+    <SidePanel side="left" title="Outline" isShown={isShown} onHide={() => setHasOutline(false)}>
       {headings.length ? (
         renderNodes(tree, 0)
       ) : (

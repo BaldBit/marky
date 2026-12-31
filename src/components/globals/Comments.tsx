@@ -10,7 +10,8 @@ import { useFocusMode } from '@hooks/useFocusMode';
 import { Comment } from '@type/workspace.types';
 import { findRanges, toAnchor } from '@utils/comments';
 import ActionMenu from '@ui/ActionMenu';
-import { tint } from '@ui/theme';
+import Glide from '@ui/Glide';
+import { dropIn, tint } from '@ui/theme';
 
 import SidePanel from './SidePanel';
 
@@ -133,6 +134,7 @@ export default function Comments({ page }: Props) {
   }, [isMarkdown]);
 
   // A click on marked text shows its comment.
+  const list = useRef<HTMLDivElement>(null);
   const latest = useRef({ ranges, comments });
   latest.current = { ranges, comments };
   useEffect(() => {
@@ -215,106 +217,116 @@ export default function Comments({ page }: Props) {
             left: Math.max(8, Math.min(selection.left - 60, window.innerWidth - 130)),
             zIndex: 'modal',
             boxShadow: 6,
+            animation: dropIn,
           }}
         >
           Comment
         </Button>
       )}
       {/* Out of the way in focus mode, except to write one. */}
-      {hasComments && !isMarkdown && (!isFocused || draft) && (
-        <SidePanel side="right" title="Comments" onHide={() => setHasComments(false)}>
-          <CommentForm
-            // Starts anew for other words.
-            key={draft?.quote ?? ''}
-            quote={draft?.quote}
-            label={draft ? 'Your comment' : 'Comment on the whole page'}
-            confirmLabel="Add"
-            autoFocus={!!draft}
-            onConfirm={handleOnAdd}
-            onCancel={draft ? () => setDraft(null) : undefined}
-          />
-          {!draft && (
-            <Typography variant="body2" color="text.secondary" mt={1}>
-              To comment on some words, select them in the page.
-            </Typography>
-          )}
-          {shown.map((comment) => (
-            <Box
-              key={comment.id}
-              component="article"
-              onClick={() => setActiveId(comment.id)}
-              sx={{
-                mt: 1.5,
-                p: 1.5,
-                borderRadius: 1,
-                bgcolor: tint(comment.id === activeId ? 10 : 4),
-                opacity: comment.isResolved ? 0.7 : 1,
-              }}
-            >
-              {editedId === comment.id ? (
-                <CommentForm
-                  label="Your comment"
-                  confirmLabel="Save"
-                  initialText={comment.text}
-                  autoFocus
-                  onConfirm={(text) => {
-                    change(comment.id, { text });
-                    setEditedId(null);
-                  }}
-                  onCancel={() => setEditedId(null)}
-                />
-              ) : (
-                <>
-                  <Stack direction="row" alignItems="center">
-                    <Typography variant="body2" color="text.secondary" flexGrow={1}>
-                      {formatTime(comment.createdAt)}
-                      {comment.isResolved && ', resolved'}
-                    </Typography>
-                    <ActionMenu
-                      label="Actions for this comment"
-                      actions={[
-                        { label: 'Edit', onClick: () => setEditedId(comment.id) },
-                        {
-                          label: comment.isResolved ? 'Open again' : 'Resolve',
-                          onClick: () => change(comment.id, { isResolved: !comment.isResolved }),
-                          divider: true,
-                        },
-                        {
-                          label: 'Delete',
-                          isDanger: true,
-                          onClick: () =>
-                            workspace.setComments(
-                              page.id,
-                              comments.filter(({ id }) => id !== comment.id)
-                            ),
-                        },
-                      ]}
-                    />
-                  </Stack>
-                  {comment.quote && <Quote text={comment.quote} />}
-                  <Typography sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{comment.text}</Typography>
-                  {comment.quote && (
-                    <Button variant="text" size="small" onClick={() => handleOnShow(comment)} sx={{ px: 0 }}>
-                      Show in the text
-                    </Button>
-                  )}
-                </>
-              )}
-            </Box>
-          ))}
-          {!!resolved.length && (
-            <Button
-              variant="text"
-              size="small"
-              color="inherit"
-              onClick={() => setShowsResolved(!showsResolved)}
-              sx={{ mt: 1.5, px: 1 }}
-            >
-              {showsResolved ? 'Hide resolved' : `Show resolved (${resolved.length})`}
-            </Button>
-          )}
-        </SidePanel>
-      )}
+      <SidePanel
+        side="right"
+        title="Comments"
+        isShown={hasComments && !isMarkdown && (!isFocused || !!draft)}
+        onHide={() => setHasComments(false)}
+      >
+        <CommentForm
+          // Starts anew for other words.
+          key={draft?.quote ?? ''}
+          quote={draft?.quote}
+          label={draft ? 'Your comment' : 'Comment on the whole page'}
+          confirmLabel="Add"
+          autoFocus={!!draft}
+          onConfirm={handleOnAdd}
+          onCancel={draft ? () => setDraft(null) : undefined}
+        />
+        {!draft && (
+          <Typography variant="body2" color="text.secondary" mt={1}>
+            To comment on some words, select them in the page.
+          </Typography>
+        )}
+        <div ref={list}>
+          <Glide root={list}>
+            {shown.map((comment) => (
+              <Box
+                key={comment.id}
+                component="article"
+                data-glide
+                onClick={() => setActiveId(comment.id)}
+                sx={{
+                  mt: 1.5,
+                  p: 1.5,
+                  borderRadius: 1,
+                  transition: 'background-color 0.2s, opacity 0.2s',
+                  bgcolor: tint(comment.id === activeId ? 10 : 4),
+                  opacity: comment.isResolved ? 0.7 : 1,
+                }}
+              >
+                {editedId === comment.id ? (
+                  <CommentForm
+                    label="Your comment"
+                    confirmLabel="Save"
+                    initialText={comment.text}
+                    autoFocus
+                    onConfirm={(text) => {
+                      change(comment.id, { text });
+                      setEditedId(null);
+                    }}
+                    onCancel={() => setEditedId(null)}
+                  />
+                ) : (
+                  <>
+                    <Stack direction="row" alignItems="center">
+                      <Typography variant="body2" color="text.secondary" flexGrow={1}>
+                        {formatTime(comment.createdAt)}
+                        {comment.isResolved && ', resolved'}
+                      </Typography>
+                      <ActionMenu
+                        label="Actions for this comment"
+                        actions={[
+                          { label: 'Edit', onClick: () => setEditedId(comment.id) },
+                          {
+                            label: comment.isResolved ? 'Open again' : 'Resolve',
+                            onClick: () => change(comment.id, { isResolved: !comment.isResolved }),
+                            divider: true,
+                          },
+                          {
+                            label: 'Delete',
+                            isDanger: true,
+                            onClick: () =>
+                              workspace.setComments(
+                                page.id,
+                                comments.filter(({ id }) => id !== comment.id)
+                              ),
+                          },
+                        ]}
+                      />
+                    </Stack>
+                    {comment.quote && <Quote text={comment.quote} />}
+                    <Typography sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{comment.text}</Typography>
+                    {comment.quote && (
+                      <Button variant="text" size="small" onClick={() => handleOnShow(comment)} sx={{ px: 0 }}>
+                        Show in the text
+                      </Button>
+                    )}
+                  </>
+                )}
+              </Box>
+            ))}
+          </Glide>
+        </div>
+        {!!resolved.length && (
+          <Button
+            variant="text"
+            size="small"
+            color="inherit"
+            onClick={() => setShowsResolved(!showsResolved)}
+            sx={{ mt: 1.5, px: 1 }}
+          >
+            {showsResolved ? 'Hide resolved' : `Show resolved (${resolved.length})`}
+          </Button>
+        )}
+      </SidePanel>
     </>
   );
 }

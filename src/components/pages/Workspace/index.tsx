@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CircularProgress, IconButton, Stack, Typography } from '@mui/material';
+import { Box, CircularProgress, IconButton, Stack, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/AddRounded';
 import SearchIcon from '@mui/icons-material/SearchRounded';
 
@@ -23,6 +23,7 @@ import SpaceHome from '@globals/SpaceHome';
 import TasksView from '@globals/TasksView';
 import TrashView from '@globals/TrashView';
 import Shell from '@layouts/Shell';
+import { riseIn } from '@ui/theme';
 
 export default function WorkspacePage(colorModeProps: ColorModeProps) {
   const { status, spaces, pages } = useStore();
@@ -145,13 +146,16 @@ export default function WorkspacePage(colorModeProps: ColorModeProps) {
             {searchTags && (
               <SearchDialog recentPages={recentPages} initialTags={searchTags} onClose={() => setSearchTags(null)} />
             )}
-            {pageId && <PageView key={pageId} pageId={pageId} onOpenTag={(tag) => setSearchTags([tag])} />}
-            {route.view === 'trash' && <TrashView />}
-            {route.view === 'tasks' && <TasksView space={space} />}
-            {route.view === 'board' && <BoardView key={space?.id} space={space} />}
-            {(route.view === 'home' || route.view === 'space') && (
-              <SpaceHome space={space} isEmpty={isEmpty} recentPages={recentPages} importOptions={importOptions} />
-            )}
+            {/* A new key for every view, so that each one arrives. */}
+            <Box key={pageId ?? `${route.view} ${space?.id}`} height="100%" sx={{ animation: riseIn }}>
+              {pageId && <PageView pageId={pageId} onOpenTag={(tag) => setSearchTags([tag])} />}
+              {route.view === 'trash' && <TrashView />}
+              {route.view === 'tasks' && <TasksView space={space} />}
+              {route.view === 'board' && <BoardView space={space} />}
+              {(route.view === 'home' || route.view === 'space') && (
+                <SpaceHome space={space} isEmpty={isEmpty} recentPages={recentPages} importOptions={importOptions} />
+              )}
+            </Box>
           </Shell>
         )}
       </CreatePage>
