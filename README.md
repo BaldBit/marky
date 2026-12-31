@@ -9,6 +9,7 @@
 
 <p align="center">
   <a href="https://baldbit.github.io/marky/"><b>Open Marky</b></a> ·
+  <a href="https://baldbit.github.io/marky/welcome/">Take the tour</a> ·
   <a href="docs/features.md">All features</a> ·
   <a href="https://github.com/BaldBit/marky/issues">Report a problem</a>
 </p>
@@ -93,6 +94,7 @@ Where things are:
 - `src/db`: every read and write of IndexedDB. Each operation is one transaction.
 - `src/store`: the state of a tab, automatic saving, and keeping tabs in step.
 - `src/utils`: conversion, import, export, backup, and the page tree.
+- `src/welcome` and `welcome/index.html`: the page that introduces Marky.
 - `src/components`: the interface. The editor starts in [MDEditor.tsx](src/components/globals/MDEditor.tsx), and colors and text styles are in [the theme](src/components/ui/theme/index.ts).
 
 Contributions are welcome. The [issues](https://github.com/BaldBit/marky/issues) are a good place to start.

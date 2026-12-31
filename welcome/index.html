@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Marky: a wiki that lives in your browser</title>
+    <meta
+      name="description"
+      content="Marky is a private, offline wiki with a board, tasks, comments and diagrams. No account, no server, nothing to set up."
+    />
+    <meta name="theme-color" content="#004d40" />
+    <link rel="icon" type="image/svg+xml" href="/marky_favicon.svg" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="canonical" href="https://baldbit.github.io/marky/welcome/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Marky: a wiki that lives in your browser" />
+    <meta property="og:description" content="Private, offline and free. No account and no server." />
+    <meta property="og:url" content="https://baldbit.github.io/marky/welcome/" />
+    <meta property="og:image" content="https://baldbit.github.io/marky/social-card.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="module" src="/src/welcome/main.ts"></script>
+  </head>
+
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+
+    <header class="top">
+      <a class="logo" href="#main" aria-label="Marky, top of the page"
+        ><img src="/marky_logo.svg" alt="" width="104" height="36"
+      /></a>
+      <nav aria-label="Main">
+        <a class="wide" href="#features">All features</a>
+        <a class="wide" href="https://github.com/BaldBit/marky">GitHub</a>
+        <a class="sponsor" href="https://github.com/sponsors/BaldBit"
+          ><svg viewBox="0 0 20 20" aria-hidden="true">
+            <path
+              d="M10 19.3 8.55 18C3.4 13.36 0 10.28 0 6.5 0 3.42 2.42 1 5.5 1c1.74 0 3.41.81 4.5 2.09C11.09 1.81 12.76 1 14.5 1 17.58 1 20 3.42 20 6.5c0 3.78-3.4 6.86-8.55 11.54Z"
+            /></svg
+          ><span>Sponsor</span></a
+        >
+        <a class="button small primary" href="../">Open Marky</a>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="hero">
+        <div class="mark" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="intro">
+          <h1>
+            <span><b>Your whole wiki,</b></span> <span><b>inside your browser</b></span>
+          </h1>
+          <p>
+            Marky keeps your notes, plans and docs in order. There is no account, no server and nothing to set up, and
+            it works offline.
+          </p>
+          <div class="actions">
+            <a class="button primary" href="../">Open Marky</a>
+            <button class="button" type="button" data-install>Install as an app</button>
+            <button class="button" type="button" data-bookmark>Bookmark it</button>
+          </div>
+        </div>
+
+        <figure class="demo" id="demo">
+          <div class="screen" aria-hidden="true">
+            <div class="device">
+              <div class="side">
+                <img src="/marky_logo.svg" alt="" width="104" height="36" />
+                <span class="new">+ New page</span>
+                <span class="go g-search">Search</span><span class="go g-tasks">Tasks</span
+                ><span class="go g-board">Board</span>
+                <small>Pages</small>
+                <span class="go g-page">🚀 Spring release</span><span class="go">🧭 New onboarding</span
+                ><span class="go">🗺️ Roadmap</span><span class="go">💬 Interviews</span>
+              </div>
+              <div class="app">
+                <div class="phonebar">
+                  <i class="lines"></i><img src="/marky_logo.svg" alt="" width="104" height="36" /><b>+</b>
+                </div>
+                <div class="page">
+                  <div class="view v-write">
+                    <div class="bar">
+                      <span>My space / <b>Spring release</b></span
+                      ><span>Saved</span>
+                    </div>
+                    <div class="cover">🚀 Spring release</div>
+                    <div class="text">
+                      <p class="type">Everything for the launch, in one place.</p>
+                      <p class="type slash">/diagram</p>
+                      <ul class="menu">
+                        <li>Heading</li>
+                        <li>Checklist</li>
+                        <li class="hit">Diagram</li>
+                        <li>Colored note</li>
+                      </ul>
+                      <svg class="flow" viewBox="0 0 320 120" aria-hidden="true">
+                        <path class="wire" pathLength="1" d="M72 60H112M176 60 L206 26H236M176 60 L206 94H236" />
+                        <g class="node n1">
+                          <rect x="4" y="42" width="68" height="36" rx="8" />
+                          <text x="38" y="65">Draft</text>
+                        </g>
+                        <g class="node n2">
+                          <path d="M144 28 178 60 144 92 110 60Z" />
+                          <text x="144" y="65">Ready?</text>
+                        </g>
+                        <g class="node n3">
+                          <rect x="236" y="8" width="80" height="36" rx="8" />
+                          <text x="276" y="31">Publish</text>
+                        </g>
+                        <g class="node n4">
+                          <rect x="236" y="76" width="80" height="36" rx="8" />
+                          <text x="276" y="99">Revise</text>
+                        </g>
+                      </svg>
+                      <div class="note"><b>Tip</b>Describe it in words, and Marky draws it.</div>
+                    </div>
+                  </div>
+                  <div class="view v-discuss">
+                    <div class="bar">
+                      <span>My space / <b>Spring release</b></span
+                      ><span>Saved</span>
+                    </div>
+                    <div class="cover">🚀 Spring release</div>
+                    <div class="three">
+                      <div class="float outline">
+                        <b>Outline</b>
+                        <ul>
+                          <li>Goals</li>
+                          <li class="now">Launch day</li>
+                          <li>Questions</li>
+                        </ul>
+                      </div>
+                      <div class="text">
+                        <p class="big">Launch day</p>
+                        <p>
+                          We publish at <mark>ten in the morning</mark>, then tell the community and answer questions.
+                        </p>
+                        <p class="big">Questions</p>
+                        <p>Which markets come first?</p>
+                      </div>
+                      <div class="talk">
+                        <div class="float"><q>ten in the morning</q>Whose morning?</div>
+                        <div class="float">Oslo. I will add it.</div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="view v-board">
+                    <p class="title">Board</p>
+                    <div class="columns">
+                      <div>
+                        <b>To do</b><span class="gap"><span class="chip mover">🚀 Release</span></span
+                        ><span class="chip">🗺️ Roadmap</span><span class="chip">🏔️ Offsite</span>
+                      </div>
+                      <div><b>In progress</b><span class="gap"></span><span class="chip">📝 Notes</span></div>
+                      <div><b>Done</b><span class="gap"></span><span class="chip">💬 Research</span></div>
+                    </div>
+                  </div>
+                  <div class="view v-tasks">
+                    <p class="title">Tasks</p>
+                    <ul class="checks">
+                      <li class="tick"><span>Test it together</span><time>Jan 5</time></li>
+                      <li class="tick"><span>Write the notes</span><time>Jan 8</time></li>
+                      <li><span>Publish at ten</span><time>Jan 14</time></li>
+                      <li><span>Tell everyone</span><time>Jan 14</time></li>
+                      <li><span>Book the train</span><time>Feb 2</time></li>
+                    </ul>
+                  </div>
+                  <div class="view v-offline">
+                    <p class="cut">No connection</p>
+                    <div class="cover">✈️ On the plane</div>
+                    <div class="text">
+                      <p class="type">No signal up here,</p>
+                      <p class="type">and it does not matter.</p>
+                      <p class="type">Every word is kept.</p>
+                      <p class="kept">Saved on this phone</p>
+                    </div>
+                  </div>
+                  <div class="view v-search">
+                    <div class="bar">
+                      <span>My space / <b>Spring release</b></span
+                      ><span>Saved</span>
+                    </div>
+                    <div class="cover">🚀 Spring release</div>
+                    <div class="text">
+                      <p class="big">Launch day</p>
+                      <p>We publish at ten in the morning, then tell the community.</p>
+                    </div>
+                    <div class="scrim"></div>
+                    <div class="palette">
+                      <p class="ask"><span class="type">launch</span></p>
+                      <ul>
+                        <li>
+                          <span>🚀 Spring release</span><small>…for the <mark>launch</mark></small>
+                        </li>
+                        <li>
+                          <span>📝 <mark>Launch</mark> checklist</span><small>Marketing</small>
+                        </li>
+                        <li>
+                          <span>💬 Interviews</span><small>before <mark>launch</mark></small>
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <figcaption>
+            <span class="hidden"
+              >Marky on a computer and on a phone, showing six of its features one after the other.</span
+            >
+            <div class="picks" role="group" aria-label="Features in the demo">
+              <button type="button" style="--time: 7s">Write<i></i></button>
+              <button type="button" style="--time: 6s">Discuss<i></i></button>
+              <button type="button" style="--time: 5s">Board<i></i></button>
+              <button type="button" style="--time: 5.5s" data-phone>Tasks<i></i></button>
+              <button type="button" style="--time: 7s" data-phone>Offline<i></i></button>
+              <button type="button" style="--time: 5.5s">Search<i></i></button>
+            </div>
+            <button type="button" class="replay" hidden>Pause</button>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="paper write" aria-labelledby="write">
+        <h2 id="write" data-reveal>Write the way you think</h2>
+        <div class="story">
+          <div class="stage" aria-hidden="true">
+            <div class="scene s-insert">
+              <p class="ln head">Weekly notes</p>
+              <p class="ln">We agreed on three things.</p>
+              <p class="ln typed">/</p>
+              <ul class="menu">
+                <li>Heading</li>
+                <li>Table</li>
+                <li>Image</li>
+                <li>Colored note</li>
+                <li>Template</li>
+              </ul>
+              <div class="note"><b>Tip</b>Share this before Friday.</div>
+            </div>
+            <div class="scene s-paste">
+              <div class="foreign"><b>From another app</b><i></i><i></i><i></i><i></i></div>
+              <div class="clean">
+                <p class="ln head">Market research</p>
+                <p class="ln">• Five interviews</p>
+                <p class="ln">• Two surveys</p>
+                <div class="table">
+                  <span>Country</span><span>Replies</span><span>Norway</span><span>124</span><span>Spain</span
+                  ><span>98</span>
+                </div>
+              </div>
+            </div>
+            <div class="scene s-diagram">
+              <pre><span>flowchart LR</span><span>  Draft --&gt; Ready?</span><span>  Ready? -- Yes --&gt; Publish</span><span>  Ready? -- No --&gt; Revise</span></pre>
+              <svg class="flow" viewBox="0 0 320 120" aria-hidden="true">
+                <path class="wire" pathLength="1" d="M72 60H112M176 60 L206 26H236M176 60 L206 94H236" />
+                <g class="node n1">
+                  <rect x="4" y="42" width="68" height="36" rx="8" />
+                  <text x="38" y="65">Draft</text>
+                </g>
+                <g class="node n2">
+                  <path d="M144 28 178 60 144 92 110 60Z" />
+                  <text x="144" y="65">Ready?</text>
+                </g>
+                <g class="node n3">
+                  <rect x="236" y="8" width="80" height="36" rx="8" />
+                  <text x="276" y="31">Publish</text>
+                </g>
+                <g class="node n4">
+                  <rect x="236" y="76" width="80" height="36" rx="8" />
+                  <text x="276" y="99">Revise</text>
+                </g>
+              </svg>
+            </div>
+            <div class="scene s-move">
+              <div class="block b1">Introduction</div>
+              <div class="block b2">Budget</div>
+              <div class="block b3">Timeline</div>
+              <div class="block b4">Summary</div>
+            </div>
+            <div class="scene s-comment">
+              <ul class="outline">
+                <li>Goals</li>
+                <li>
+                  Plan
+                  <ul>
+                    <li>Before</li>
+                    <li class="now">Launch day</li>
+                    <li>After</li>
+                  </ul>
+                </li>
+                <li>Questions</li>
+              </ul>
+              <div class="body">
+                <p class="ln head">Launch day</p>
+                <p class="ln">We publish at <mark>ten in the morning</mark> and tell the community right after.</p>
+              </div>
+              <div class="bubble"><q>ten in the morning</q>Whose morning?</div>
+            </div>
+            <div class="scene s-slides">
+              <div class="slides">
+                <div>Spring release</div>
+                <div>What changes</div>
+                <div>When it happens</div>
+              </div>
+              <div class="dots"><i></i><i></i><i></i></div>
+            </div>
+          </div>
+          <ol class="steps">
+            <li>
+              <h3>Type / and pick</h3>
+              <p>
+                Headings, tables, images, colored notes, collapsible sections and templates are one key away. Prefer
+                Markdown? Switch to the source at any time.
+              </p>
+            </li>
+            <li>
+              <h3>Paste, and it stays intact</h3>
+              <p>
+                Copy from Word, Google Docs or a web page. Headings, lists, tables, links and images arrive as they
+                were, without the clutter.
+              </p>
+            </li>
+            <li>
+              <h3>Draw with words</h3>
+              <p>Describe a flowchart or a sequence in a few lines, and watch it draw itself.</p>
+            </li>
+            <li>
+              <h3>Drag things into place</h3>
+              <p>Every paragraph, table and image has a handle. Move it with the pointer, a finger or the keyboard.</p>
+            </li>
+            <li>
+              <h3>Discuss it beside the text</h3>
+              <p>
+                Comment on any words. The outline on the left follows along, so long pages stay easy to get around in.
+              </p>
+            </li>
+            <li>
+              <h3>Then present it</h3>
+              <p>Turn a page into slides, hide everything else with focus mode, print it or save it as a PDF.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="paper organize" data-pin aria-labelledby="organize">
+        <div class="pinned">
+          <div class="words">
+            <h2 id="organize">See where everything stands</h2>
+            <p>
+              Give a page a status and move it across the board. Open checkboxes from every page gather in one list,
+              with their due dates.
+            </p>
+          </div>
+          <div class="board" aria-hidden="true">
+            <div class="column">
+              <b>To do</b><span class="card ghost"></span><span class="card">🧭 New onboarding</span
+              ><span class="card">🗺️ Roadmap</span>
+            </div>
+            <div class="column">
+              <b>In progress</b><span class="card ghost"></span><span class="card">📝 Release notes</span>
+            </div>
+            <div class="column"><b>Done</b><span class="card ghost"></span><span class="card">💬 Interviews</span></div>
+            <span class="card traveler">🚀 Spring release</span>
+          </div>
+          <ul class="tasks" aria-hidden="true">
+            <li><span>Agree on the scope</span><time>Jan 5</time></li>
+            <li><span>Write the release notes</span><time>Jan 8</time></li>
+            <li><span>Publish at ten</span><time>Jan 14</time></li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="paper find" aria-labelledby="find">
+        <h2 id="find" data-reveal>Find it again, even years later</h2>
+        <div class="finder" data-play aria-hidden="true">
+          <div class="query">
+            <svg viewBox="0 0 24 24">
+              <circle cx="10.5" cy="10.5" r="6.5" />
+              <path d="m15.5 15.5 5 5" /></svg
+            ><span data-type>release</span>
+          </div>
+          <ul>
+            <li class="yes">🚀 Spring <mark>release</mark><small>My space</small></li>
+            <li>🏔️ Team offsite<small>People</small></li>
+            <li class="yes">📝 <mark>Release</mark> notes<small>Spring release</small></li>
+            <li>🛟 Support handbook<small>My space</small></li>
+            <li class="yes">🗓️ How we <mark>release</mark><small>Engineering</small></li>
+          </ul>
+        </div>
+        <p class="aside" data-reveal>
+          One shortcut searches the titles, text and tags of every space, and tags narrow it down.
+        </p>
+
+        <div class="pair">
+          <div data-reveal>
+            <svg class="web" data-play viewBox="0 0 420 260" aria-hidden="true">
+              <path class="wire" pathLength="1" d="M210 130 90 60" />
+              <path class="wire" pathLength="1" d="M210 130 330 50" />
+              <path class="wire" pathLength="1" d="M210 130 80 200" />
+              <path class="wire" pathLength="1" d="M210 130 340 205" />
+              <path class="wire" pathLength="1" d="M330 50 340 205" />
+              <g class="dot">
+                <rect x="140" y="108" width="140" height="44" rx="22" />
+                <text x="210" y="136">Spring release</text>
+              </g>
+              <g class="dot">
+                <rect x="30" y="40" width="120" height="40" rx="20" />
+                <text x="90" y="65">Roadmap</text>
+              </g>
+              <g class="dot">
+                <rect x="270" y="30" width="120" height="40" rx="20" />
+                <text x="330" y="55">Interviews</text>
+              </g>
+              <g class="dot">
+                <rect x="20" y="180" width="120" height="40" rx="20" />
+                <text x="80" y="205">Budget</text>
+              </g>
+              <g class="dot">
+                <rect x="275" y="185" width="130" height="40" rx="20" />
+                <text x="340" y="210">Release notes</text>
+              </g>
+            </svg>
+            <h3>Links that never break</h3>
+            <p>
+              Type [[ to connect pages. Rename or move them freely: links follow, and each page shows who links to it.
+            </p>
+          </div>
+          <div data-reveal>
+            <div class="history">
+              <p id="version" aria-live="polite">We launch in <ins>April</ins>, in <ins>all markets</ins>.</p>
+              <label for="time">Go back in time: <output id="when" for="time">Now</output></label>
+              <input id="time" type="range" min="0" max="3" value="3" step="1" />
+            </div>
+            <h3>Every version, kept</h3>
+            <p>Marky keeps earlier versions while you write. Compare them, and bring one back. Try the slider.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="night" id="private" aria-labelledby="private-title">
+        <div class="mark" aria-hidden="true"><i></i><i></i><i></i></div>
+        <h2 id="private-title" data-reveal>Nobody else is in the room</h2>
+        <p class="aside" data-reveal>
+          Your pages are stored in your browser, and are never uploaded. There are no ads and no tracking. Try it
+          yourself:
+        </p>
+        <div class="pair">
+          <div class="try" data-reveal>
+            <button type="button" class="switch" role="switch" aria-checked="true" id="connection">
+              <i></i>Internet connection
+            </button>
+            <div class="mini">
+              <p id="offline-text" aria-live="polite">Connected. Marky does not need it.</p>
+              <span class="save">Saved</span>
+            </div>
+            <h3>It works without a connection</h3>
+            <p>After the first visit, Marky opens on a plane, in a tunnel or wherever you are.</p>
+          </div>
+          <div class="try" data-reveal>
+            <button type="button" class="switch" role="switch" aria-checked="false" id="lock">
+              <i></i>Lock this page
+            </button>
+            <div class="mini"><p id="secret">The surprise party is on Friday at seven.</p></div>
+            <h3>Lock what is sensitive</h3>
+            <p>
+              A password encrypts the text and comments of a page. Without it, there is no way back in, not even for us.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="paper move" data-scrub aria-labelledby="move">
+        <h2 id="move">Move in within minutes. Leave whenever you like.</h2>
+        <div class="flows">
+          <ul class="from" aria-label="What you can import">
+            <li>Confluence space</li>
+            <li>Markdown</li>
+            <li>Web pages</li>
+            <li>Text files</li>
+            <li>Whole folders</li>
+          </ul>
+          <div class="hub" aria-hidden="true">
+            <svg viewBox="0 0 32 32"><use href="#mark" /></svg>
+          </div>
+          <ul class="to" aria-label="What you can export">
+            <li>Markdown files</li>
+            <li>PDF</li>
+            <li>Printed page</li>
+            <li>Finished website</li>
+            <li>Full backup</li>
+          </ul>
+        </div>
+        <p class="aside">
+          Drop in an exported Confluence space, and its hierarchy, images, code, panels and task lists come along. Your
+          pages are plain Markdown, so nothing holds you here.
+        </p>
+      </section>
+
+      <section class="paper look" aria-labelledby="look">
+        <h2 id="look" data-reveal>Good looking, day and night</h2>
+        <div class="compare" data-reveal>
+          <img
+            src="/docs/images/page-light.webp"
+            alt="A page in Marky in light mode, with its outline and comments"
+            width="2000"
+            height="1250"
+            loading="lazy"
+          />
+          <img
+            class="over"
+            src="/docs/images/page-dark.webp"
+            alt="The same page in dark mode"
+            width="2000"
+            height="1250"
+            loading="lazy"
+          />
+          <span class="edge" aria-hidden="true"></span>
+          <input type="range" min="0" max="100" value="50" aria-label="How much of the page is shown in dark mode" />
+        </div>
+        <div class="phones" data-scrub>
+          <img
+            src="/docs/images/phone-tasks.webp"
+            alt="The tasks of all pages on a phone"
+            width="780"
+            height="1688"
+            loading="lazy"
+          />
+          <img src="/docs/images/phone-page.webp" alt="A page on a phone" width="780" height="1688" loading="lazy" />
+          <img
+            src="/docs/images/phone-menu.webp"
+            alt="The menu on a phone in dark mode"
+            width="780"
+            height="1688"
+            loading="lazy"
+          />
+        </div>
+        <p class="aside" data-reveal>The whole app fits in your hand. Nothing is left out on a small screen.</p>
+      </section>
+
+      <section class="paper all" id="features" aria-labelledby="features-title">
+        <div class="allhead">
+          <h2 id="features-title">Everything Marky can do</h2>
+          <label class="filter"
+            ><span class="hidden">Search the features</span
+            ><input type="search" placeholder="Search 36 features" autocomplete="off"
+          /></label>
+          <p class="hidden" id="found" role="status"></p>
+        </div>
+        <div class="groups">
+          <section class="group">
+            <h3>Write</h3>
+            <dl>
+              <div class="feature">
+                <dt>Insert menu</dt>
+                <dd>Type / to add a heading, list, table, image, note, diagram or template.</dd>
+              </div>
+              <div class="feature">
+                <dt>Formatted or Markdown</dt>
+                <dd>Edit the page as it looks, or switch to its Markdown source.</dd>
+              </div>
+              <div class="feature">
+                <dt>Rich paste</dt>
+                <dd>Paste from Word, Google Docs or a web page, and keep headings, lists, tables, links and images.</dd>
+              </div>
+              <div class="feature">
+                <dt>Colored notes</dt>
+                <dd>Info, tip, warning and danger boxes that GitHub understands as well.</dd>
+              </div>
+              <div class="feature">
+                <dt>Diagrams</dt>
+                <dd>Describe a flowchart or sequence in words, and Mermaid draws it.</dd>
+              </div>
+              <div class="feature">
+                <dt>Collapsible sections</dt>
+                <dd>Fold long parts away and open them with a click.</dd>
+              </div>
+              <div class="feature">
+                <dt>Moving blocks</dt>
+                <dd>Drag any paragraph, table or image by its handle, or move it with the keyboard.</dd>
+              </div>
+              <div class="feature">
+                <dt>Images</dt>
+                <dd>Paste, drop or insert them. They are stored with your pages.</dd>
+              </div>
+              <div class="feature">
+                <dt>Templates</dt>
+                <dd>Start with meeting notes, a decision or a how-to, or make your own.</dd>
+              </div>
+              <div class="feature">
+                <dt>Automatic saving</dt>
+                <dd>Changes are saved when you pause. If two tabs change the same page, both versions are kept.</dd>
+              </div>
+            </dl>
+          </section>
+          <section class="group">
+            <h3>Organize</h3>
+            <dl>
+              <div class="feature">
+                <dt>Spaces and pages</dt>
+                <dd>Nest pages as deep as you like, and drag them to where they belong.</dd>
+              </div>
+              <div class="feature">
+                <dt>Board</dt>
+                <dd>See pages as cards, in columns for each status that you can rename and reorder.</dd>
+              </div>
+              <div class="feature">
+                <dt>Tasks</dt>
+                <dd>Every open checkbox of every page in one list, with due dates.</dd>
+              </div>
+              <div class="feature">
+                <dt>Icons and covers</dt>
+                <dd>Give a page an emoji and a cover, and spot it at once.</dd>
+              </div>
+              <div class="feature">
+                <dt>Tags, dates and source</dt>
+                <dd>Note where a page came from and what it is about.</dd>
+              </div>
+              <div class="feature">
+                <dt>Favourites and recent pages</dt>
+                <dd>What you use most stays at the top of the sidebar.</dd>
+              </div>
+              <div class="feature">
+                <dt>Trash</dt>
+                <dd>Deleted pages and spaces can be restored until you remove them for good.</dd>
+              </div>
+            </dl>
+          </section>
+          <section class="group">
+            <h3>Find</h3>
+            <dl>
+              <div class="feature">
+                <dt>Search</dt>
+                <dd>Ctrl+K, or Cmd+K on a Mac, searches titles, text and tags in every space.</dd>
+              </div>
+              <div class="feature">
+                <dt>Links between pages</dt>
+                <dd>Type [[ to link a page. Links survive renames and moves.</dd>
+              </div>
+              <div class="feature">
+                <dt>Linked from</dt>
+                <dd>Each page lists the pages that link to it, and those that only mention it.</dd>
+              </div>
+              <div class="feature">
+                <dt>Link previews</dt>
+                <dd>Rest the pointer on a link to see the start of its page.</dd>
+              </div>
+              <div class="feature">
+                <dt>Outline</dt>
+                <dd>The headings of a page as a tree beside the text.</dd>
+              </div>
+              <div class="feature">
+                <dt>Version history</dt>
+                <dd>Compare earlier versions with the page as it is now, and restore one.</dd>
+              </div>
+            </dl>
+          </section>
+          <section class="group">
+            <h3>Discuss and present</h3>
+            <dl>
+              <div class="feature">
+                <dt>Comments</dt>
+                <dd>Select words and write a note beside them. Resolve it when it is settled.</dd>
+              </div>
+              <div class="feature">
+                <dt>Focus mode</dt>
+                <dd>Hide everything but the page.</dd>
+              </div>
+              <div class="feature">
+                <dt>Slides</dt>
+                <dd>Present a page. Every main heading starts a new slide.</dd>
+              </div>
+              <div class="feature">
+                <dt>Print and PDF</dt>
+                <dd>Print a page, or save it as a PDF.</dd>
+              </div>
+            </dl>
+          </section>
+          <section class="group">
+            <h3>Keep it yours</h3>
+            <dl>
+              <div class="feature">
+                <dt>Works offline</dt>
+                <dd>After the first visit it opens without a connection.</dd>
+              </div>
+              <div class="feature">
+                <dt>Install it</dt>
+                <dd>Add it to your computer or phone, with its own icon and window.</dd>
+              </div>
+              <div class="feature">
+                <dt>Locked pages</dt>
+                <dd>Encrypt the text and comments of a page with a password.</dd>
+              </div>
+              <div class="feature">
+                <dt>Backup</dt>
+                <dd>Download everything as one zip, and restore it whenever you need to.</dd>
+              </div>
+              <div class="feature">
+                <dt>Light, dark and small screens</dt>
+                <dd>Follows your device, and fits a phone as well as a desktop.</dd>
+              </div>
+            </dl>
+          </section>
+          <section class="group">
+            <h3>Move in, move out</h3>
+            <dl>
+              <div class="feature">
+                <dt>Import</dt>
+                <dd>Bring in Markdown, HTML and text files, whole folders or a zip.</dd>
+              </div>
+              <div class="feature">
+                <dt>From Confluence</dt>
+                <dd>Import a space that was exported as HTML, with its hierarchy, images, code, panels and tasks.</dd>
+              </div>
+              <div class="feature">
+                <dt>Export</dt>
+                <dd>Download one page or a whole space as Markdown files with images.</dd>
+              </div>
+              <div class="feature">
+                <dt>Read-only website</dt>
+                <dd>Turn a space into a website that works on any server, with its own search.</dd>
+              </div>
+            </dl>
+          </section>
+        </div>
+        <p class="none" hidden>
+          Nothing matches that. <a href="https://github.com/BaldBit/marky/issues">Suggest it on GitHub</a>
+        </p>
+      </section>
+
+      <section class="last" aria-labelledby="last">
+        <div class="mark" aria-hidden="true"><i></i><i></i><i></i></div>
+        <h2 id="last" data-reveal>Your first page is one click away</h2>
+        <p data-reveal>
+          Marky is free and open source. Your pages live only in this browser, so download a backup now and then. Marky
+          reminds you.
+        </p>
+        <div class="actions center">
+          <a class="button primary" href="../">Open Marky</a>
+          <button class="button" type="button" data-install>Install as an app</button>
+          <button class="button" type="button" data-bookmark>Bookmark it</button>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <span>Made by <a href="https://github.com/BaldBit">BaldBit</a>, under the MIT license</span>
+      <a href="https://github.com/BaldBit/marky">Source code</a>
+      <a href="https://github.com/BaldBit/marky/issues">Report a problem</a>
+      <a class="sponsor" href="https://github.com/sponsors/BaldBit"
+        ><svg viewBox="0 0 20 20" aria-hidden="true">
+          <path
+            d="M10 19.3 8.55 18C3.4 13.36 0 10.28 0 6.5 0 3.42 2.42 1 5.5 1c1.74 0 3.41.81 4.5 2.09C11.09 1.81 12.76 1 14.5 1 17.58 1 20 3.42 20 6.5c0 3.78-3.4 6.86-8.55 11.54Z"
+          /></svg
+        ><span>Sponsor BaldBit</span></a
+      >
+    </footer>
+
+    <dialog id="install" aria-labelledby="install-title">
+      <h2 id="install-title">Install Marky</h2>
+      <p id="install-how"></p>
+      <div class="ends">
+        <button class="button primary" type="button" id="install-now" hidden>Install now</button
+        ><button class="button" type="button" data-close>Close</button>
+      </div>
+    </dialog>
+
+    <dialog id="bookmark" aria-labelledby="bookmark-title">
+      <h2 id="bookmark-title">Bookmark Marky</h2>
+      <p id="bookmark-how"></p>
+      <p class="drag">
+        <a href="../" title="Marky"
+          ><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#mark" /></svg>Marky</a
+        >
+      </p>
+      <div class="ends"><button class="button" type="button" data-close>Close</button></div>
+    </dialog>
+
+    <svg hidden>
+      <symbol id="mark" viewBox="0 0 32 32">
+        <rect
+          x="14.8535"
+          y="8.41321"
+          width="6.82647"
+          height="22.469"
+          rx="3.41324"
+          transform="rotate(-30 14.8535 8.41321)"
+          fill="#009688"
+        />
+        <rect
+          x="3.01123"
+          y="8.44507"
+          width="6.82647"
+          height="22.4113"
+          rx="3.41324"
+          transform="rotate(-30 3.01123 8.44507)"
+          fill="#80CBC4"
+        />
+        <rect
+          y="21.8947"
+          width="6.82647"
+          height="6.91012"
+          rx="3.41324"
+          transform="rotate(-30 0 21.8947)"
+          fill="#b2dfdb"
+        />
+      </symbol>
+    </svg>
+  </body>
+</html>

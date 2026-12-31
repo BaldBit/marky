@@ -1,3 +1,4 @@
+import type { Connect } from 'vite';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -18,6 +19,12 @@ const contentSecurityPolicy = [
   "base-uri 'none'",
 ].join('; ');
 
+/** Adds the slash that is missing, as GitHub Pages does. The app would open instead. */
+const redirectToWelcome: Connect.NextHandleFunction = (request, response, next) => {
+  if (!/^\/welcome(?:\?|$)/.test(request.url ?? '')) return next();
+  response.writeHead(302, { Location: request.url!.replace('/welcome', '/welcome/') }).end();
+};
+
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [
@@ -33,6 +40,11 @@ export default defineConfig({
           injectTo: 'head-prepend',
         },
       ],
+    },
+    {
+      name: 'redirect-to-welcome',
+      configureServer: ({ middlewares }) => void middlewares.use(redirectToWelcome),
+      configurePreviewServer: ({ middlewares }) => void middlewares.use(redirectToWelcome),
     },
     VitePWA({
       // A new version waits until the user agrees to reload, so that it never interrupts writing.
@@ -52,14 +64,29 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // The page that introduces the app is not part of it. Every other address opens the app.
+        globIgnores: ['welcome/**', 'assets/welcome*'],
+        navigateFallbackDenylist: [/\/welcome(?:[/?]|$)/],
         // The editor is in the main bundle, which is close to the default limit of 2 MiB. Files over it are left out.
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },
     }),
+    {
+      // The plugin above adds the manifest to every page as if they were all in the main folder.
+      name: 'manifest-of-welcome-page',
+      apply: 'build',
+      enforce: 'post',
+      transformIndexHtml: {
+        order: 'post',
+        handler: (html, { path }) =>
+          path.includes('welcome') ? html.replace('"./manifest.webmanifest"', '"../manifest.webmanifest"') : html,
+      },
+    },
   ],
   base: './',
   build: {
     rollupOptions: {
+      input: { index: 'index.html', welcome: 'welcome/index.html' },
       output: {
         // About a hundred small files, one for each language in code blocks. The offline copy is downloaded file by
         // file, so one file makes that a lot faster.
