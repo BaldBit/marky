@@ -3,6 +3,7 @@ import { Box, Theme, useMediaQuery } from '@mui/material';
 import CodeIcon from '@mui/icons-material/CodeRounded';
 import CommentIcon from '@mui/icons-material/ChatBubbleOutlineRounded';
 import FocusIcon from '@mui/icons-material/CenterFocusStrongOutlined';
+import FormattedIcon from '@mui/icons-material/TextFormatRounded';
 import OutlineIcon from '@mui/icons-material/TocRounded';
 import PresentIcon from '@mui/icons-material/SlideshowRounded';
 
@@ -25,24 +26,25 @@ export default function ViewMenu({ page }: Props) {
   const isSmall = useMediaQuery<Theme>((theme) => theme.breakpoints.down('sm'), { noSsr: true });
   const [isPresenting, setIsPresenting] = useState(false);
 
+  const modeAction: Action = {
+    label: isMarkdown ? 'Edit as formatted text' : 'Edit as Markdown',
+    icon: isMarkdown ? <FormattedIcon fontSize="small" /> : <CodeIcon fontSize="small" />,
+    onClick: () => setIsMarkdown(!isMarkdown),
+  };
   const actions: Action[] = [
-    ...(isMarkdown
-      ? []
-      : [
-          {
-            label: 'Outline',
-            icon: <OutlineIcon fontSize="small" />,
-            isOn: hasOutline,
-            onClick: () => setHasOutline(!hasOutline),
-          },
-          {
-            label: `Comments${openComments ? ` (${openComments})` : ''}`,
-            icon: <CommentIcon fontSize="small" />,
-            isOn: hasComments,
-            onClick: () => setHasComments(!hasComments),
-            divider: true,
-          },
-        ]),
+    {
+      label: 'Outline',
+      icon: <OutlineIcon fontSize="small" />,
+      isOn: hasOutline,
+      onClick: () => setHasOutline(!hasOutline),
+    },
+    {
+      label: `Comments${openComments ? ` (${openComments})` : ''}`,
+      icon: <CommentIcon fontSize="small" />,
+      isOn: hasComments,
+      onClick: () => setHasComments(!hasComments),
+      divider: true,
+    },
     // Only one page can be alone on the screen.
     ...(onClose
       ? []
@@ -53,17 +55,9 @@ export default function ViewMenu({ page }: Props) {
       onClick: () => setIsPresenting(true),
       divider: isSmall,
     },
-    ...(isSmall
-      ? [
-          {
-            label: isMarkdown ? 'Back to formatted text' : 'Edit as Markdown',
-            icon: <CodeIcon fontSize="small" />,
-            onClick: () => setIsMarkdown(!isMarkdown),
-          },
-        ]
-      : []),
+    ...(isSmall ? [modeAction] : []),
   ];
-  useCommands(toCommands('This page', actions));
+  useCommands(toCommands('This page', isSmall ? actions : [...actions, modeAction]));
 
   return (
     <Box component="span" flexShrink={0}>

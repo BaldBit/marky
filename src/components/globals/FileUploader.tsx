@@ -38,7 +38,8 @@ const NOTHING: ImportResult = { pages: [], images: [], skipped: [] };
 const hasFiles = (event: DragEvent) => !!event.dataTransfer?.types.includes('Files');
 const hasOnlyImages = (event: DragEvent) =>
   Array.from(event.dataTransfer?.items ?? []).every((item) => item.type.startsWith('image/'));
-const isOverEditor = (event: DragEvent) => event.target instanceof Element && !!event.target.closest('.mdxeditor');
+const isOverEditor = (event: DragEvent) =>
+  event.target instanceof Element && !!event.target.closest('.mdxeditor, .marky-source');
 
 /** Lists the pages with each one's subpages after it. */
 const flatten = (pages: ImportedPage[], parentId?: string, depth = 0): { page: ImportedPage; depth: number }[] =>

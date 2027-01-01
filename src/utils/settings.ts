@@ -1,16 +1,24 @@
-import { COLOR_MODE_KEY, LAST_SPACE_KEY, NOTES_LAYOUT_KEY, RECENT_PAGES_KEY, SETTINGS_KEY } from '@constants/index';
+import {
+  COLOR_MODE_KEY,
+  EDITOR_MODE_KEY,
+  LAST_SPACE_KEY,
+  NOTES_LAYOUT_KEY,
+  RECENT_PAGES_KEY,
+  SETTINGS_KEY,
+} from '@constants/index';
 
 import type { SettingValues } from './syncSettings';
 
 /** The settings that go along to other devices, and what each can be. The others depend on the screen. */
 const SYNCED: Record<string, (value: unknown) => boolean> = {
   [COLOR_MODE_KEY]: (value) => ['light', 'system', 'dark'].includes(value as string),
+  [EDITOR_MODE_KEY]: (value) => ['markdown', 'formatted'].includes(value as string),
   [NOTES_LAYOUT_KEY]: (value) => ['canvas', 'grid', 'list'].includes(value as string),
   [LAST_SPACE_KEY]: (value) => typeof value === 'string',
   [RECENT_PAGES_KEY]: (value) => Array.isArray(value) && value.every((id) => typeof id === 'string'),
 };
-/** Changing this at once would take someone away from what they are looking at. It counts the next time. */
-const NEXT_TIME = [LAST_SPACE_KEY];
+/** Changing these at once would take someone away from what they are doing. They count the next time. */
+const NEXT_TIME = [LAST_SPACE_KEY, EDITOR_MODE_KEY];
 const EVENT = 'marky-setting';
 
 const read = (key: string) => {

@@ -7,13 +7,14 @@ import PinIcon from '@mui/icons-material/PushPinOutlined';
 
 import { useStore } from '@store';
 import { SAVE_DELAY } from '@constants/index';
+import { useEditorMode } from '@hooks/useEditorMode';
 import { useNotes } from '@hooks/useNotes';
 import { Note } from '@type/workspace.types';
 import { moveToGroup } from '@utils/noteBoard';
 
-import MDEditor from './MDEditor';
 import { paperSx } from './NoteCard';
 import NoteColors from './NoteColors';
+import TextEditor from './TextEditor';
 
 type Props = {
   /** One that is not stored yet is stored once it has text. */
@@ -24,6 +25,7 @@ type Props = {
 /** Edits a note. Everything is saved while it is typed. */
 export default function NoteDialog({ note: opened, onClose }: Props) {
   const { notes: allNotes, workspace } = useStore();
+  const mode = useEditorMode();
   const { notes, groups, trash, makePage } = useNotes({ id: opened.spaceId });
   const isSmall = useMediaQuery<Theme>((theme) => theme.breakpoints.down('sm'), { noSsr: true });
   // As it is before it is stored. Its id changes when it was changed in another tab, as it then becomes another note.
@@ -146,7 +148,7 @@ export default function NoteDialog({ note: opened, onClose }: Props) {
         </Button>
       </Stack>
       <Stack flexGrow={1} minHeight={0} overflow="auto">
-        <MDEditor autoFocus content={opened.content} spaceId={opened.spaceId} onChange={handleOnChange} />
+        <TextEditor autoFocus content={opened.content} spaceId={opened.spaceId} mode={mode} onChange={handleOnChange} />
       </Stack>
       <Stack
         direction="row"

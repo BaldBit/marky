@@ -2,12 +2,10 @@ import { ReactNode } from 'react';
 import { Box, Grow, IconButton, Stack, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/CloseRounded';
 
-import { getRaisedColor, PANEL_WIDTHS, READING_WIDTH } from '@ui/theme';
+import { getRaisedColor, PANEL_WIDTHS, READING_WIDTH, TOOLBAR_HEIGHT } from '@ui/theme';
 
 /** Between a card and what is around it. */
 const GAP = 16;
-/** The toolbar stays above the cards. */
-const TOOLBAR = 45;
 /** Between a card and the text, with room for the handle that moves blocks. */
 const TEXT_GAP = 36;
 
@@ -32,9 +30,9 @@ export default function SidePanel({ side, title, isShown, onHide, children }: Pr
       sx={{
         position: { md: 'absolute' },
         zIndex: 1,
-        top: TOOLBAR + GAP,
+        top: TOOLBAR_HEIGHT + GAP,
         bottom: GAP,
-        [side]: `max(${GAP}px, calc(50% - ${READING_WIDTH / 2 + TEXT_GAP + width}px))`,
+        [side]: `max(${GAP}px, calc(50% - var(--half-text, ${READING_WIDTH / 2}px) - ${TEXT_GAP + width}px))`,
         width: { md: width },
         pointerEvents: 'none',
       }}
@@ -48,11 +46,11 @@ export default function SidePanel({ side, title, isShown, onHide, children }: Pr
             // On small screens this is relative to the screen part that the page is in, which does not scroll.
             position: { xs: 'absolute', md: 'sticky' },
             zIndex: { xs: 3, md: 'auto' },
-            top: { md: TOOLBAR + GAP },
+            top: { md: TOOLBAR_HEIGHT + GAP },
             left: { xs: 12, md: 'auto' },
             right: { xs: 12, md: 'auto' },
             bottom: { xs: 12, md: 'auto' },
-            maxHeight: { xs: '45%', md: `calc(100vh - ${68 + TOOLBAR + 2 * GAP}px)` },
+            maxHeight: { xs: '45%', md: `calc(100vh - ${68 + TOOLBAR_HEIGHT + 2 * GAP}px)` },
             transformOrigin: { xs: 'bottom', md: `${side} top` },
             pointerEvents: 'auto',
             border: 1,

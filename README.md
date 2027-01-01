@@ -25,14 +25,14 @@
 - **Works offline.** After the first visit it opens without a connection. Install it, and it behaves like any other app.
 - **No lock-in.** Pages are Markdown. Take them with you at any time as files, a PDF or a finished website.
 
-## Write without thinking about it
+## Write in Markdown
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/page-dark.webp">
   <img src="docs/images/page-light.webp" alt="A page in Marky with a cover, its outline on the left and comments on the right">
 </picture>
 
-Type `/` for headings, tables, colored notes, diagrams, collapsible sections and templates. Paste from Word, Google Docs or a web page and keep the formatting. Drag blocks to move them, comment on any words, and switch to Markdown whenever you like.
+Pages and notes are Markdown, kept exactly as you type it, with a live preview beside it. Type `/` for headings, tables, colored notes, diagrams, collapsible sections and templates, and see how each is written. Tab lines up tables and nests lists. Paste from Word, Google Docs or a web page and get Markdown. Comment on any words, and switch to formatted text whenever you like.
 
 ## Jot it down
 
@@ -84,7 +84,7 @@ Marky is free, without ads or tracking. If it is useful to you, sponsoring helps
 
 ## Development
 
-Marky is built with React, TypeScript, Vite, Material UI and [MDXEditor](https://mdxeditor.dev/).
+Marky is built with React, TypeScript, Vite, Material UI, [CodeMirror](https://codemirror.net/) and [MDXEditor](https://mdxeditor.dev/).
 
 ```bash
 git clone https://github.com/BaldBit/marky.git
@@ -107,7 +107,7 @@ Where things are:
 - `src/store`: the state of a tab, automatic saving, and keeping tabs in step.
 - `src/utils`: conversion, import, export, backup, and the page tree.
 - `src/welcome` and `welcome/index.html`: the page that introduces Marky.
-- `src/components`: the interface. The editor starts in [MDEditor.tsx](src/components/globals/MDEditor.tsx), and colors and text styles are in [the theme](src/components/ui/theme/index.ts).
+- `src/components`: the interface. The editor for Markdown is [MarkdownEditor.tsx](src/components/globals/MarkdownEditor.tsx), its tools are in [markdownTools.ts](src/components/globals/markdownTools.ts), and the one for formatted text is [MDEditor.tsx](src/components/globals/MDEditor.tsx). The colors and text styles are in [the theme](src/components/ui/theme/index.ts).
 
 Contributions are welcome. The [issues](https://github.com/BaldBit/marky/issues) are a good place to start.
 

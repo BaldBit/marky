@@ -9,6 +9,9 @@ type EditorView = {
   onClose?: () => void;
   isMarkdown: boolean;
   setIsMarkdown: (isMarkdown: boolean) => void;
+  /** Whether the text is shown as it reads. Markdown without its preview is not. */
+  isRendered: boolean;
+  setIsRendered: (isRendered: boolean) => void;
   hasOutline: boolean;
   setHasOutline: (hasOutline: boolean) => void;
   hasComments: boolean;
@@ -22,6 +25,8 @@ export const EditorViewContext = createContext<EditorView>({
   root: { current: null },
   isMarkdown: false,
   setIsMarkdown: () => undefined,
+  isRendered: true,
+  setIsRendered: () => undefined,
   hasOutline: false,
   setHasOutline: () => undefined,
   hasComments: false,

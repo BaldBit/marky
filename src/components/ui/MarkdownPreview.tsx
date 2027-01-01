@@ -9,6 +9,14 @@ import { documentStyles } from './theme';
 
 const CHECKBOX = 'input[type="checkbox"]';
 
+const toKey = (node: Node) => (node instanceof Element ? node.outerHTML : node.textContent ?? '');
+
+const countSame = (a: string[], b: string[]) => {
+  let count = 0;
+  while (count < Math.min(a.length, b.length) && a[count] === b[count]) count++;
+  return count;
+};
+
 type Props = {
   markdown: string;
   /** Opens the collapsible sections, for where they cannot be clicked. */
@@ -25,9 +33,29 @@ export default function MarkdownPreview({ markdown, isExpanded, fontSize, onRead
   const container = useRef<HTMLDivElement>(null);
   const isLive = !!onTask;
   const isDark = useTheme().palette.mode === 'dark';
+  /** The blocks that are shown, as they were before images and diagrams were put in, and how they were made. */
+  const shown = useRef<{ keys: string[]; settings: unknown[] }>({ keys: [], settings: [] });
+  useEffect(
+    () => () => {
+      shown.current = { keys: [], settings: [] };
+    },
+    []
+  );
 
   useEffect(() => {
     const content = renderMarkdown(markdown);
+    // Only the blocks that changed are replaced. Otherwise every image and diagram would flicker while typing.
+    const blocks = Array.from(content.childNodes);
+    const keys = blocks.map(toKey);
+    const settings = [isDark, isExpanded, isLive];
+    const old = settings.every((value, index) => value === shown.current.settings[index]) ? shown.current.keys : [];
+    const first = countSame(keys, old);
+    const last = countSame(keys.slice(first).reverse(), old.slice(first).reverse());
+    const isChanged = (_: unknown, index: number, { length }: ArrayLike<unknown>) =>
+      index >= first && index < length - last;
+    content.replaceChildren(...blocks.filter(isChanged));
+    shown.current = { keys, settings };
+
     if (isExpanded) content.querySelectorAll('details').forEach((section) => (section.open = true));
     if (isLive) {
       content.querySelectorAll<HTMLInputElement>(CHECKBOX).forEach((checkbox) => {
@@ -54,7 +82,10 @@ export default function MarkdownPreview({ markdown, isExpanded, fontSize, onRead
         () => undefined
       )
     );
-    container.current!.replaceChildren(content);
+    const removed = Array.from(container.current!.childNodes).filter(isChanged);
+    const next = container.current!.childNodes[first + removed.length] ?? null;
+    removed.forEach((node) => node.remove());
+    container.current!.insertBefore(content, next);
 
     let isCurrent = true;
     // One image that does not load is no reason to wait forever.
@@ -79,7 +110,9 @@ export default function MarkdownPreview({ markdown, isExpanded, fontSize, onRead
         ...(fontSize && { fontSize }),
         '& table': { borderCollapse: 'collapse' },
         '& th, & td': { border: `1px solid ${theme.palette.divider}`, padding: '4px 8px' },
-        '& pre': { overflow: 'auto', padding: 12, borderRadius: 8, backgroundColor: 'var(--code-background)' },
+        // The checkbox takes the place of the sign.
+        '& li:has(> input), & li:has(> p > input)': { listStyle: 'none' },
+        '& pre': { overflow: 'auto', padding: '12px', borderRadius: '8px', backgroundColor: 'var(--code-background)' },
       })}
     />
   );

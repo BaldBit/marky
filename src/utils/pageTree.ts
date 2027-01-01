@@ -87,3 +87,22 @@ export const getTopmost = <T extends Page>(pages: T[], spaceId: string, ids: str
 
 export const countLivePages = (data: WorkspaceData, spaceId: string) =>
   getLivePages(data).filter((page) => page.spaceId === spaceId).length;
+
+const MAX_LINK_TARGETS = 8;
+
+/** The pages that a link can go to, for what is typed of their title. */
+export const findLinkTargets = <T extends Page>(
+  data: { spaces: Space[]; pages: T[] },
+  query: string,
+  { spaceId, pageId }: { spaceId: string; pageId?: string }
+): T[] => {
+  const search = query.trim().toLowerCase();
+  const getRank = (page: T) =>
+    // Titles that start with the query come first, and then the pages of this space.
+    2 * Number(getTitle(page).toLowerCase().startsWith(search)) + Number(page.spaceId === spaceId);
+
+  return getLivePages(data)
+    .filter((page) => page.id !== pageId && getTitle(page).toLowerCase().includes(search))
+    .sort((a, b) => getRank(b) - getRank(a) || getTitle(a).localeCompare(getTitle(b)))
+    .slice(0, MAX_LINK_TARGETS);
+};

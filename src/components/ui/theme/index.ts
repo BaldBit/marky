@@ -26,6 +26,9 @@ export const READING_WIDTH = 760;
 /** Side padding that centres text in a column of readable width, and keeps it off the edges of small screens. */
 export const readingColumn = `max(20px, calc(50% - ${READING_WIDTH / 2}px))`;
 
+/** The tools above the text, which the cards and the preview stay below. */
+export const TOOLBAR_HEIGHT = 45;
+
 /** The widths of the cards beside the text: the outline and the comments. */
 export const SIDEBAR_WIDTH = 288;
 export const PANEL_WIDTHS = { left: 240, right: 300 };

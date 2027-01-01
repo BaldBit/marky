@@ -27,7 +27,6 @@ import {
 } from 'lexical';
 
 import { useCommands } from '@hooks/useCommands';
-import { useEditorView } from '@hooks/useEditorView';
 
 import { Choice, useInsertChoices } from './InsertMenu';
 
@@ -55,7 +54,6 @@ type Props = { onInput: () => void };
 
 /** Offers the formats, and everything that can be put in a page, in the search. */
 function EditorCommands({ onInput }: Props) {
-  const { isMarkdown } = useEditorView();
   const choices = useInsertChoices();
   const editor = useCellValue(activeEditor$);
   const applyFormat = usePublisher(applyFormat$);
@@ -69,7 +67,7 @@ function EditorCommands({ onInput }: Props) {
   };
 
   useCommands(
-    isMarkdown || !editor
+    !editor
       ? []
       : [
           ...[

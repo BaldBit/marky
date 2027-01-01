@@ -4,6 +4,8 @@ import { tags } from '@lezer/highlight';
 import { Theme } from '@mui/material';
 import { blue, green, orange, purple, red, teal } from '@mui/material/colors';
 
+import { TOOLBAR_HEIGHT } from './index';
+
 /** The colors of code. They are variables, so that code that is already open follows a change of theme. */
 export const codeVariables = ({ palette }: Theme) => {
   const isDark = palette.mode === 'dark';
@@ -58,6 +60,75 @@ export const codeMirrorTheme = [
       { tag: [tags.comment, tags.meta, tags.quote], color: 'var(--code-muted)' },
       { tag: tags.heading, color: 'var(--code-text)', fontWeight: 'bold' },
       { tag: tags.invalid, color: 'var(--code-invalid)' },
+    ])
+  ),
+];
+
+/** How Markdown looks while it is written. Every letter is as wide, so that tables line up. */
+export const markdownTheme = [
+  EditorView.theme({
+    '&': { fontSize: '0.9375rem' },
+    '&.cm-focused': { outline: 'none' },
+    '.cm-scroller': { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', lineHeight: '1.75' },
+    '.cm-content': { minHeight: '60vh', padding: '24px 0 96px' },
+    '.cm-line': { padding: '0' },
+    '.cm-placeholder': { color: 'var(--code-muted)' },
+    '.cm-panels.cm-panels-top': { top: `${TOOLBAR_HEIGHT}px !important`, border: 0, zIndex: 1 },
+    '.cm-panel.cm-search': { padding: '8px 32px 8px 12px', fontFamily: 'inherit' },
+    '.cm-panel.cm-search [name=close]': { top: '8px', right: '10px', color: 'inherit', fontSize: '1.25rem' },
+    '.cm-textfield': {
+      color: 'inherit',
+      backgroundColor: 'transparent',
+      border: '1px solid var(--code-muted)',
+      borderRadius: '6px',
+      padding: '4px 8px',
+    },
+    '.cm-button': {
+      color: 'inherit',
+      background: 'var(--code-active)',
+      border: '1px solid transparent',
+      borderRadius: '6px',
+      padding: '4px 10px',
+    },
+    '.cm-tooltip.cm-tooltip-autocomplete': {
+      // Above dialogs.
+      zIndex: 1400,
+      border: '1px solid var(--code-active)',
+      borderRadius: '10px',
+      boxShadow: '0 6px 24px rgba(0, 0, 0, 0.2)',
+      padding: '6px',
+      '& > ul': { fontFamily: 'inherit', maxHeight: '20rem', minWidth: '18rem', maxWidth: 'min(26rem, 90vw)' },
+      '& > ul > li': {
+        display: 'flex',
+        alignItems: 'baseline',
+        gap: '16px',
+        padding: '6px 10px',
+        borderRadius: '6px',
+        lineHeight: 1.5,
+      },
+      '& > ul > li[aria-selected]': { color: 'inherit', background: 'var(--code-selection)' },
+    },
+    '.cm-completionLabel': { flexGrow: 1, overflow: 'hidden', textOverflow: 'ellipsis' },
+    '.cm-completionDetail': {
+      margin: 0,
+      maxWidth: '55%',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      color: 'var(--code-muted)',
+      fontStyle: 'normal',
+    },
+  }),
+  syntaxHighlighting(
+    HighlightStyle.define([
+      { tag: tags.heading1, fontSize: '1.5em' },
+      { tag: tags.heading2, fontSize: '1.3em' },
+      { tag: tags.heading3, fontSize: '1.15em' },
+      { tag: tags.strong, fontWeight: 'bold' },
+      { tag: tags.emphasis, fontStyle: 'italic' },
+      { tag: tags.strikethrough, textDecoration: 'line-through' },
+      { tag: tags.monospace, color: 'var(--code-string)' },
+      // The signs step back behind the words.
+      { tag: [tags.processingInstruction, tags.contentSeparator], color: 'var(--code-muted)', fontWeight: 'normal' },
     ])
   ),
 ];

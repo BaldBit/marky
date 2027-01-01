@@ -46,8 +46,11 @@ type Props = { page: OpenPage };
 /** Notes about a page, beside its text. They are not part of the text, so exports leave them out. */
 export default function Comments({ page }: Props) {
   const { workspace } = useStore();
-  const { root, isMarkdown, hasComments, setHasComments, setOpenComments } = useEditorView();
-  const findContent = useCallback(() => root.current?.querySelector<HTMLElement>('.marky-content') ?? null, [root]);
+  const { root, isRendered, hasComments, setHasComments, setOpenComments } = useEditorView();
+  const findContent = useCallback(
+    () => root.current?.querySelector<HTMLElement>('.marky-content, .marky-preview') ?? null,
+    [root]
+  );
   const { isFocused } = useFocusMode();
   const comments = useMemo(() => page.comments ?? [], [page.comments]);
   const [ranges, setRanges] = useState(new Map<string, Range>());
@@ -58,7 +61,7 @@ export default function Comments({ page }: Props) {
   const [showsResolved, setShowsResolved] = useState(false);
 
   useEffect(() => {
-    if (isMarkdown) {
+    if (!isRendered) {
       setRanges(new Map());
       return;
     }
@@ -81,10 +84,11 @@ export default function Comments({ page }: Props) {
       clearTimeout(timeout);
       observer.disconnect();
     };
-  }, [comments, page.loads, isMarkdown, findContent]);
+  }, [comments, page.loads, isRendered, findContent]);
 
   // One goes with its words. It is kept, so that it is back when they are, as after an undo or from the history.
-  const present = comments.filter(({ id, quote }) => !quote || ranges.has(id));
+  // Where the text cannot be searched, all of them count.
+  const present = comments.filter(({ id, quote }) => !isRendered || !quote || ranges.has(id));
   const openCount = present.filter((comment) => !comment.isResolved).length;
   useEffect(() => {
     setOpenComments(openCount);
@@ -111,7 +115,7 @@ export default function Comments({ page }: Props) {
 
   // Offers to comment on what is selected.
   useEffect(() => {
-    if (isMarkdown) return;
+    if (!isRendered) return;
     let timeout: ReturnType<typeof setTimeout>;
     const handleSelection = () => {
       clearTimeout(timeout);
@@ -137,7 +141,7 @@ export default function Comments({ page }: Props) {
       document.removeEventListener('scroll', handleScroll, true);
       setSelection(null);
     };
-  }, [isMarkdown, findContent]);
+  }, [isRendered, findContent]);
 
   // A click on marked text shows its comment.
   const list = useRef<HTMLDivElement>(null);
@@ -233,7 +237,7 @@ export default function Comments({ page }: Props) {
       <SidePanel
         side="right"
         title="Comments"
-        isShown={hasComments && !isMarkdown && (!isFocused || !!draft)}
+        isShown={hasComments && (!isFocused || !!draft)}
         onHide={() => setHasComments(false)}
       >
         <CommentForm

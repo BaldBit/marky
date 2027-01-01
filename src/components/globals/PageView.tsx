@@ -4,6 +4,7 @@ import { Box, Button, Stack, Theme, Typography, useMediaQuery } from '@mui/mater
 import { useStore } from '@store';
 import { OpenPage } from '@store/reducer';
 import { PAGE_PANELS_KEY } from '@constants/index';
+import { useEditorMode } from '@hooks/useEditorMode';
 import { EditorViewContext } from '@hooks/useEditorView';
 import { useFocusMode } from '@hooks/useFocusMode';
 import { useLocalStorage } from '@hooks/useLocalStorage';
@@ -13,11 +14,11 @@ import { PANEL_WIDTHS } from '@ui/theme';
 
 import Comments from './Comments';
 import LockedPage from './LockedPage';
-import MDEditor from './MDEditor';
 import Outline from './Outline';
 import PageBar from './PageBar';
 import PageCommands from './PageCommands';
 import PageHeader from './PageHeader';
+import TextEditor from './TextEditor';
 
 type Props = {
   pageId: string;
@@ -54,7 +55,9 @@ function LivePage({ page, onOpenTag, onClose }: Omit<Props, 'pageId'> & { page: 
   // Decided once, so that the focus does not move while the first words are typed.
   const [isNew] = useState(!page.title && !page.content);
 
-  const [isMarkdown, setIsMarkdown] = useState(false);
+  const mode = useEditorMode();
+  const { isMarkdown, setIsMarkdown } = mode;
+  const [isPreviewShown, setIsRendered] = useState(false);
   const [openComments, setOpenComments] = useState(0);
   // Stay as they are for the next page.
   const [panels, setPanels] = useLocalStorage(PAGE_PANELS_KEY, { outline: false, comments: false });
@@ -68,6 +71,8 @@ function LivePage({ page, onOpenTag, onClose }: Omit<Props, 'pageId'> & { page: 
       onClose,
       isMarkdown,
       setIsMarkdown,
+      isRendered: !isMarkdown || isPreviewShown,
+      setIsRendered,
       hasOutline: panels.outline && (hasRoomForBoth || !panels.comments),
       setHasOutline: (outline: boolean) =>
         setPanels({ outline, comments: panels.comments && (hasRoomForBoth || !outline) }),
@@ -78,10 +83,10 @@ function LivePage({ page, onOpenTag, onClose }: Omit<Props, 'pageId'> & { page: 
         setPanels({ comments, outline: panels.outline && (hasRoomForBoth || !comments) }),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isMarkdown, panels, hasRoomForBoth, openComments, page.id, onClose]
+    [isMarkdown, isPreviewShown, panels, hasRoomForBoth, openComments, page.id, onClose]
   );
   const { isFocused } = useFocusMode();
-  const hasPanels = !isMarkdown && !isFocused;
+  const hasPanels = !isFocused;
   const { hasOutline, hasComments } = editorView;
 
   return (
@@ -102,7 +107,7 @@ function LivePage({ page, onOpenTag, onClose }: Omit<Props, 'pageId'> & { page: 
               sx={{
                 // Keeps the line with the cursor from scrolling under the toolbar.
                 scrollPaddingTop: 64,
-                ...(isFocused && !isMarkdown && { '& .mdxeditor-toolbar': { display: 'none' } }),
+                ...(isFocused && { '& .mdxeditor-toolbar, & .marky-toolbar': { display: 'none' } }),
               }}
             >
               <PageHeader page={page} isNew={isNew} onOpenTag={onOpenTag} />
@@ -111,17 +116,20 @@ function LivePage({ page, onOpenTag, onClose }: Omit<Props, 'pageId'> & { page: 
                   position: { md: 'relative' },
                   // On small screens the card covers the end of the page.
                   pb: { xs: hasPanels && (hasOutline || hasComments) ? '45vh' : 0, md: 0 },
+                  // The cards are at the edges when the text takes all the room.
+                  '&:has(.marky-preview[data-beside])': { '--half-text': '50%' },
                   '--room-left': { md: hasPanels && hasOutline ? `${PANEL_WIDTHS.left + 52}px` : '0px' },
                   '--room-right': { md: hasPanels && hasComments ? `${PANEL_WIDTHS.right + 40}px` : '0px' },
                 }}
               >
                 <Outline page={page} />
-                <MDEditor
+                <TextEditor
                   key={page.loads}
                   content={page.content}
                   spaceId={page.spaceId}
                   pageId={page.id}
                   autoFocus={!isNew}
+                  mode={mode}
                   onChange={(content) => workspace.editPage(page.id, { content })}
                 />
                 <Comments page={page} />

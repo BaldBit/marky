@@ -1,4 +1,4 @@
-import { ClipboardEvent, useRef } from 'react';
+import { ClipboardEvent, ReactNode, useRef } from 'react';
 import {
   // plugins
   MDXEditor,
@@ -11,7 +11,6 @@ import {
   imagePlugin,
   tablePlugin,
   toolbarPlugin,
-  diffSourcePlugin,
   markdownShortcutPlugin,
   codeBlockPlugin,
   codeMirrorPlugin,
@@ -33,12 +32,12 @@ import {
   realmPlugin,
 } from '@mdxeditor/editor';
 
-import { useStore } from '@store';
+import { useAddedContent } from '@hooks/useAddedContent';
+import { CODE_LANGUAGES } from '@utils/codeLanguages';
 import { DIAGRAM_LANGUAGE } from '@utils/diagrams';
-import { getImagePreview, storeImageFile } from '@utils/images';
-import { count } from '@utils/index';
+import { getImagePreview } from '@utils/images';
 import { EASE_OUT } from '@utils/motion';
-import { convertCopiedHtml, hasText } from '@utils/richPaste';
+import { hasText } from '@utils/richPaste';
 import { PAGE_LIST_LANGUAGE } from '@utils/pageLists';
 import { prepareSections } from '@utils/sections';
 
@@ -48,7 +47,6 @@ import { codeMirrorTheme } from '@ui/theme/codeMirror';
 import { blockHandlePlugin } from './BlockHandle';
 import DiagramEditor from './DiagramEditor';
 import { editorCommandsPlugin } from './EditorCommands';
-import EditorToolbar from './EditorToolbar';
 import { insertMenuPlugin } from './InsertMenu';
 import { listItemPlugin } from './ListItemPlugin';
 import { notePlugin } from './NotePlugin';
@@ -57,21 +55,7 @@ import { pageLinkPlugin } from './PageLinkMenu';
 import { sectionPlugin } from './SectionPlugin';
 
 import '@mdxeditor/editor/style.css';
-import { GlobalStyles, styled, useTheme } from '@mui/material';
-
-const codeBlockLanguages = {
-  txt: 'Plain text',
-  '': 'Plain text',
-  bash: 'Bash',
-  css: 'CSS',
-  html: 'HTML',
-  js: 'JavaScript',
-  json: 'JSON',
-  [DIAGRAM_LANGUAGE]: 'Diagram',
-  [PAGE_LIST_LANGUAGE]: 'Page list',
-  python: 'Python',
-  ts: 'TypeScript',
-};
+import { Box, GlobalStyles, styled, useTheme } from '@mui/material';
 
 /** The editor writes line breaks as plain new lines, which markdown joins into one line. This keeps them. */
 const lineBreakPlugin = realmPlugin({
@@ -102,18 +86,21 @@ type Props = {
   spaceId: string;
   /** Left out for a note, which has fewer tools, and is as high as its text. */
   pageId?: string;
+  /** Goes at the end of the toolbar. */
+  action?: ReactNode;
   onChange: (content: string) => void;
+  /** Called when the content has something that this editor cannot show. */
+  onUnreadable: () => void;
 };
 
 /**
- * Markdown Editor component.
- * Renders a markdown editor with various plugins and toolbar options.
+ * Edits Markdown as formatted text, for who does not want to see how it is written.
  *
  * The editor only reads its markdown when it mounts, so its key has to change with the page, and when the content
  * changes from outside. That also gives each page its own undo history.
  */
-export default function MDEditor({ content, autoFocus, spaceId, pageId, onChange }: Props) {
-  const { workspace } = useStore();
+export default function MDEditor({ content, autoFocus, spaceId, pageId, action, onChange, onUnreadable }: Props) {
+  const { convertHtml, storeImage } = useAddedContent();
   const { palette } = useTheme();
   // The editor reports a change when it reformats the markdown it loads. Only changes that follow
   // user input count, so that opening a file does not alter it.
@@ -138,7 +125,7 @@ export default function MDEditor({ content, autoFocus, spaceId, pageId, onChange
       !html ||
       // Copied in this editor, which has a better format for itself.
       types.includes('application/x-lexical-editor') ||
-      // Code, the markdown source, and table cells, which only take text.
+      // Code and table cells, which only take text.
       !target.closest('.mdxeditor-root-contenteditable') ||
       target.closest('.cm-editor, input, textarea, td, th') ||
       // A copied image comes as a file, with HTML that only refers to it.
@@ -149,28 +136,8 @@ export default function MDEditor({ content, autoFocus, spaceId, pageId, onChange
 
     event.preventDefault();
     event.stopPropagation();
-    try {
-      const { markdown, online, missing } = await convertCopiedHtml(html);
-      if (markdown) editor.current?.insertMarkdown(markdown);
-
-      const problems = [
-        ...(online ? [`${count(online, 'image')} could not be downloaded and will only show online.`] : []),
-        ...(missing ? [`${count(missing, 'image')} could not be read. Copy and paste them one by one.`] : []),
-      ];
-      if (problems.length) workspace.notify('warning', problems.join(' '));
-    } catch (error) {
-      console.error(error);
-      workspace.notify('error', 'Could not paste: the browser storage is full or blocked.');
-    }
-  };
-
-  const handleImage = async (file: File) => {
-    try {
-      return await storeImageFile(file);
-    } catch (error) {
-      workspace.notify('error', 'Could not add the image: the browser storage is full or blocked.');
-      throw error;
-    }
+    const markdown = await convertHtml(html);
+    if (markdown) editor.current?.insertMarkdown(markdown);
   };
 
   return (
@@ -190,6 +157,7 @@ export default function MDEditor({ content, autoFocus, spaceId, pageId, onChange
         markdown={prepareSections(content)}
         autoFocus={autoFocus}
         placeholder="Write, or type / to insert a heading, table, note…"
+        onError={onUnreadable}
         onChange={(changed) => {
           if (hasInput.current) latestOnChange.current(changed);
         }}
@@ -200,7 +168,7 @@ export default function MDEditor({ content, autoFocus, spaceId, pageId, onChange
           thematicBreakPlugin(),
           linkPlugin(),
           linkDialogPlugin(),
-          imagePlugin({ imageUploadHandler: handleImage, imagePreviewHandler: getImagePreview }),
+          imagePlugin({ imageUploadHandler: storeImage, imagePreviewHandler: getImagePreview }),
           listItemPlugin(),
           notePlugin(),
           sectionPlugin(),
@@ -220,31 +188,27 @@ export default function MDEditor({ content, autoFocus, spaceId, pageId, onChange
               { priority: 1, match: (language) => language === PAGE_LIST_LANGUAGE, Editor: PageListEditor },
             ],
           }),
-          codeMirrorPlugin({ codeBlockLanguages, codeMirrorExtensions: codeMirrorTheme }),
-          diffSourcePlugin({ viewMode: 'rich-text', codeMirrorExtensions: codeMirrorTheme }),
+          codeMirrorPlugin({ codeBlockLanguages: CODE_LANGUAGES, codeMirrorExtensions: codeMirrorTheme }),
           toolbarPlugin({
-            toolbarContents: () =>
-              isNote ? (
-                <>
-                  <UndoRedo />
-                  <BoldItalicUnderlineToggles />
-                  <ListsToggle />
-                  <CreateLink />
-                  <InsertImage />
-                </>
-              ) : (
-                <EditorToolbar>
-                  <UndoRedo />
-                  <BlockTypeSelect />
-                  <BoldItalicUnderlineToggles />
-                  <ListsToggle />
-                  <CreateLink />
-                  <InsertImage />
-                  <InsertTable />
-                  <InsertThematicBreak />
-                  <InsertCodeBlock />
-                </EditorToolbar>
-              ),
+            toolbarContents: () => (
+              <>
+                <UndoRedo />
+                {!isNote && <BlockTypeSelect />}
+                <BoldItalicUnderlineToggles />
+                <ListsToggle />
+                <CreateLink />
+                <InsertImage />
+                {!isNote && (
+                  <>
+                    <InsertTable />
+                    <InsertThematicBreak />
+                    <InsertCodeBlock />
+                  </>
+                )}
+                <Box flexGrow={1} />
+                {action}
+              </>
+            ),
           }),
         ]}
       />
@@ -333,9 +297,5 @@ const MDContainer = styled('div')(({ theme }) => ({
   '&[data-note]': {
     '.mdxeditor-toolbar': { padding: '4px 16px', borderTop: 0, background: 'var(--note-paper)' },
     '.marky-content': { minHeight: 180, padding: '16px 24px 24px' },
-  },
-  '.mdxeditor-source-editor, .mdxeditor-diff-editor': {
-    minHeight: '60vh',
-    padding: '16px 12px 64px',
   },
 }));
