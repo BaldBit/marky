@@ -1,0 +1,51 @@
+/* The privacy policy and the terms of use: one column, and the top stays where it is. */
+.policy .top {
+  position: static;
+}
+.policy main {
+  margin: 0 8px;
+  padding: clamp(40px, 7vw, 96px) clamp(20px, 5vw, 80px);
+  border-radius: clamp(24px, 4vw, 56px);
+  background: var(--paper);
+}
+.policy main > * {
+  max-width: 42rem;
+  margin-inline: auto;
+}
+.policy h1 {
+  font-size: clamp(2.3rem, 5.4vw, 3.6rem);
+}
+.policy h2 {
+  margin-top: 56px;
+  font-size: clamp(1.5rem, 2.4vw, 1.9rem);
+  line-height: 1.2;
+}
+.policy main p {
+  margin-top: 16px;
+}
+.policy .lead {
+  margin-top: 24px;
+  font-size: 1.35rem;
+  line-height: 1.45;
+}
+.policy .date {
+  color: var(--soft);
+  font-size: 1rem;
+}
+.policy main :is(ul, ol) {
+  margin-top: 16px;
+  padding-left: 24px;
+}
+.policy main ul {
+  list-style: disc;
+}
+.policy main ol {
+  list-style: decimal;
+}
+.policy li + li {
+  margin-top: 12px;
+}
+.policy main a {
+  color: var(--bright);
+  text-underline-offset: 3px;
+}

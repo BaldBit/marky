@@ -45,5 +45,7 @@ export const UNUSED_IMAGE_AGE = 24 * 60 * 60 * 1000;
 export const ONEDRIVE_CLIENT_ID: string =
   import.meta.env.VITE_ONEDRIVE_CLIENT_ID ?? 'cda9b6c6-9563-40e0-8abc-2747a03b3eb9';
 
+// cspell:ignore qcuvc tdol bmmk tvacca
 /** The same for Google, which docs/google-drive.md is about. */
-export const GOOGLE_CLIENT_ID: string = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '';
+export const GOOGLE_CLIENT_ID: string =
+  import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '946600519706-qcuvc0tdol69u9nq80bmmk6es0tvacca.apps.googleusercontent.com';

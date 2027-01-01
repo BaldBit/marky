@@ -71,8 +71,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        // The page that introduces the app is not part of it. Every other address opens the app.
-        globIgnores: ['welcome/**', 'assets/welcome*'],
+        // The pages about the app are not part of it. Every other address opens the app.
+        globIgnores: ['welcome/**', 'assets/welcome*', 'assets/policy*'],
         navigateFallbackDenylist: [/\/welcome(?:[/?]|$)/],
         // The editor is in the main bundle, which is close to the default limit of 2 MiB. Files over it are left out.
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
@@ -94,7 +94,12 @@ export default defineConfig({
   base: './',
   build: {
     rollupOptions: {
-      input: { index: 'index.html', welcome: 'welcome/index.html' },
+      input: {
+        index: 'index.html',
+        welcome: 'welcome/index.html',
+        'welcome-privacy': 'welcome/privacy.html',
+        'welcome-terms': 'welcome/terms.html',
+      },
       output: {
         // About a hundred small files, one for each language in code blocks. The offline copy is downloaded file by
         // file, so one file makes that a lot faster.

@@ -12,7 +12,8 @@ Marky talks to Google Drive straight from the browser, without a server. Google 
    - the address of the app, such as `https://baldbit.github.io/marky/`
    - `http://localhost:5173/`, to try it while developing
 6. Copy the **Client ID**, which ends with `.apps.googleusercontent.com`. Google also shows a client secret. Marky does not use it, so do not put it anywhere.
-7. Under **Audience**, choose **Publish app**. Before that, only people that you add as test users can sign in.
+7. Under **Branding**, enter the address of the page about the app, such as `https://baldbit.github.io/marky/welcome/`, and of its privacy policy, such as `https://baldbit.github.io/marky/welcome/privacy.html`. Both have to be online. Leave out the logo, as that can start a review by Google.
+8. Under **Audience**, choose **Publish app**. Before that, only people that you add as test users can sign in, and Google asks them to allow Marky again every seven days.
 
 Changes can take from minutes to a few hours before Google uses them.
 
