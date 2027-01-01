@@ -1,21 +1,21 @@
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { EditorView } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
-import { Theme } from '@mui/material';
+import { alpha, Theme } from '@mui/material';
 import { blue, green, orange, purple, red, teal } from '@mui/material/colors';
 
 import { TOOLBAR_HEIGHT } from './index';
 
 /** The colors of code. They are variables, so that code that is already open follows a change of theme. */
-export const codeVariables = ({ palette }: Theme) => {
-  const isDark = palette.mode === 'dark';
+export const codeVariables = ({ palette, colors }: Theme) => {
+  const { isDark } = colors;
 
   return {
     '--code-text': palette.text.primary,
     '--code-muted': palette.text.secondary,
-    '--code-background': isDark ? '#182522' : '#f2f7f6',
-    '--code-active': isDark ? '#ffffff0d' : '#004d400d',
-    '--code-selection': isDark ? '#4db6ac4d' : '#00796b33',
+    '--code-background': colors.soft,
+    '--code-active': alpha(isDark ? '#ffffff' : colors.frameColor, 0.05),
+    '--code-selection': alpha(colors.accent, isDark ? 0.3 : 0.2),
     '--code-keyword': isDark ? teal[200] : teal[800],
     '--code-string': isDark ? green[200] : green[800],
     '--code-number': isDark ? orange[200] : '#b34700',

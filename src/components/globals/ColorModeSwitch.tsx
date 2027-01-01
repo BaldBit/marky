@@ -3,7 +3,7 @@ import DarkModeIcon from '@mui/icons-material/DarkModeOutlined';
 import LightModeIcon from '@mui/icons-material/LightModeOutlined';
 import SystemIcon from '@mui/icons-material/Contrast';
 
-import { ColorMode } from '@hooks/useColorMode';
+import { AppearanceProps, ColorMode } from '@hooks/useAppearance';
 import { tint } from '@ui/theme';
 
 export const COLOR_MODES = [
@@ -12,9 +12,9 @@ export const COLOR_MODES = [
   { value: 'dark', label: 'Dark', Icon: DarkModeIcon },
 ] as const;
 
-export type ColorModeProps = { colorMode: ColorMode; onColorModeChange: (mode: ColorMode) => void };
+type Props = Pick<AppearanceProps, 'colorMode' | 'onColorModeChange'>;
 
-export default function ColorModeSwitch({ colorMode, onColorModeChange }: ColorModeProps) {
+export default function ColorModeSwitch({ colorMode, onColorModeChange }: Props) {
   return (
     <ToggleButtonGroup
       exclusive

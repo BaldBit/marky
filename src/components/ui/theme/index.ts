@@ -1,10 +1,10 @@
 import { alpha, createTheme, keyframes, Theme } from '@mui/material';
-import { teal } from '@mui/material/colors';
 
 import { EASE_OUT } from '@utils/motion';
 import { NOTE_COLORS, NOTE_LABELS, NoteType } from '@utils/notes';
+import { getColors, ThemeColors, ThemeName } from '@utils/themes';
 
-/** A shade of the text color, so that it shows on the teal frame as well as on the page. */
+/** A shade of the text color, so that it shows on the frame as well as on the page. */
 export const tint = (percent: number) => `color-mix(in srgb, currentColor ${percent}%, transparent)`;
 
 const rise = keyframes({ from: { opacity: 0, transform: 'translateY(10px)' } });
@@ -33,23 +33,33 @@ export const TOOLBAR_HEIGHT = 45;
 export const SIDEBAR_WIDTH = 288;
 export const PANEL_WIDTHS = { left: 240, right: 300 };
 
-/** The color of what opens above, or floats over, the page. It is a little lighter in the dark, where shadows do not show. */
-export const getRaisedColor = (mode: 'light' | 'dark') => (mode === 'dark' ? '#1b2a27' : '#fff');
+declare module '@mui/material/styles' {
+  interface Theme {
+    colors: ThemeColors;
+  }
+  interface ThemeOptions {
+    colors?: ThemeColors;
+  }
+}
 
-const createAppTheme = (mode: 'light' | 'dark') => {
-  const isDark = mode === 'dark';
-  const raised = getRaisedColor(mode);
+export const createAppTheme = (name: ThemeName, isDark: boolean) => {
+  const colors = getColors(name, isDark);
+  const { raised } = colors;
 
   return createTheme({
+    colors,
     palette: {
-      mode,
-      primary: isDark
-        ? { light: teal[200], main: teal[300], dark: teal[400], contrastText: '#00251f' }
-        : { light: teal[400], main: teal[700], dark: teal[900], contrastText: '#fff' },
+      mode: isDark ? 'dark' : 'light',
+      primary: {
+        light: colors.accentLight,
+        main: colors.accent,
+        dark: colors.accentDark,
+        contrastText: colors.onAccent,
+      },
       // The default background is the frame around the page.
-      background: isDark ? { default: '#00332b', paper: '#111b19' } : { default: teal[900], paper: '#fff' },
-      text: isDark ? { primary: '#e4ecea', secondary: '#9fb2ae' } : { primary: '#14211e', secondary: '#566864' },
-      divider: isDark ? alpha('#cfe6e1', 0.14) : alpha(teal[900], 0.13),
+      background: { default: colors.frameColor, paper: colors.paper },
+      text: { primary: colors.text, secondary: colors.mutedText },
+      divider: alpha(isDark ? colors.text : colors.frameColor, isDark ? 0.14 : 0.13),
     },
     shape: { borderRadius: 10 },
     typography: {
@@ -116,9 +126,6 @@ const createAppTheme = (mode: 'light' | 'dark') => {
     },
   });
 };
-
-export const lightTheme = createAppTheme('light');
-export const darkTheme = createAppTheme('dark');
 
 /** Quotes that are colored notes: a tinted box with the kind of note above the text. */
 const getNoteStyles = ({ palette }: Theme) =>

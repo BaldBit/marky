@@ -9,7 +9,7 @@ type Props = { code: string };
 
 /** Draws a diagram from its text. While the text has a mistake, the last drawing stays. */
 export default function Diagram({ code }: Props) {
-  const isDark = useTheme().palette.mode === 'dark';
+  const { colors } = useTheme();
   const [svg, setSvg] = useState('');
   const [problem, setProblem] = useState('');
 
@@ -21,7 +21,7 @@ export default function Diagram({ code }: Props) {
         setProblem('This diagram is empty.');
         return;
       }
-      renderDiagram(code, isDark).then(
+      renderDiagram(code, colors).then(
         (drawn) => {
           if (!isCurrent) return;
           setSvg(drawn);
@@ -35,7 +35,7 @@ export default function Diagram({ code }: Props) {
       isCurrent = false;
       clearTimeout(timeout);
     };
-  }, [code, isDark]);
+  }, [code, colors]);
 
   return (
     <>

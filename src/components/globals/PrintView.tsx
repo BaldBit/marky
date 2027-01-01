@@ -1,19 +1,22 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Box, GlobalStyles, ThemeProvider, Typography } from '@mui/material';
+import { Box, GlobalStyles, ThemeProvider, Typography, useTheme } from '@mui/material';
 
 import { useWrittenOut } from '@hooks/useWrittenOut';
 import { Page } from '@type/workspace.types';
 import { getTitle } from '@utils/index';
 import MarkdownPreview from '@ui/MarkdownPreview';
 import PageIcon from '@ui/PageIcon';
-import { lightTheme } from '@ui/theme';
+import { createAppTheme } from '@ui/theme';
 
 type Props = { page: Page; onClose: () => void };
 
 /** Lays out a page for paper, and opens the browser's print dialog, which can also save it as a PDF. */
 export default function PrintView({ page, onClose }: Props) {
   const markdown = useWrittenOut(page);
+  const { name } = useTheme().colors;
+  // Paper is always light.
+  const theme = useMemo(() => createAppTheme(name, false), [name]);
   const hasPrinted = useRef(false);
 
   useEffect(() => {
@@ -35,7 +38,7 @@ export default function PrintView({ page, onClose }: Props) {
   };
 
   return createPortal(
-    <ThemeProvider theme={lightTheme}>
+    <ThemeProvider theme={theme}>
       <GlobalStyles
         styles={{
           '@media print': {
@@ -54,7 +57,7 @@ export default function PrintView({ page, onClose }: Props) {
           width: 760,
           colorScheme: 'light',
           color: 'text.primary',
-          '--code-background': '#f2f7f6',
+          '--code-background': theme.colors.soft,
           '@media print': { position: 'static', width: 'auto' },
           '& h1, & h2, & h3, & h4': { breakAfter: 'avoid' },
           '& img, & svg, & tr, & blockquote': { breakInside: 'avoid' },

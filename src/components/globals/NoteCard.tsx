@@ -6,14 +6,13 @@ import PinIcon from '@mui/icons-material/PushPinRounded';
 import { Note } from '@type/workspace.types';
 import { getPaper } from '@utils/noteBoard';
 import MarkdownPreview from '@ui/MarkdownPreview';
-import { getRaisedColor } from '@ui/theme';
 
 /** The look of the paper that a note is on. */
 export const paperSx =
   (color: string | undefined, percent = 18) =>
   (theme: Theme) => ({
     '--note-base': theme.palette.background.paper,
-    '--note-paper': getPaper(color, percent) ?? getRaisedColor(theme.palette.mode),
+    '--note-paper': getPaper(color, percent) ?? theme.colors.raised,
     bgcolor: 'var(--note-paper)',
     borderColor: getPaper(color, 45) ?? theme.palette.divider,
   });

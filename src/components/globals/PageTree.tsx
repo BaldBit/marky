@@ -309,9 +309,9 @@ const Row = styled('div', { shouldForwardProp: (prop) => prop !== 'isCurrent' &&
   boxShadow:
     dropPlace &&
     {
-      before: '0 -2px 0 #80cbc4',
-      after: '0 2px 0 #80cbc4',
-      inside: 'inset 0 0 0 2px #80cbc4',
+      before: `0 -2px 0 ${theme.palette.primary.light}`,
+      after: `0 2px 0 ${theme.palette.primary.light}`,
+      inside: `inset 0 0 0 2px ${theme.palette.primary.light}`,
     }[dropPlace],
   transition: 'background-color 0.15s, color 0.15s, box-shadow 0.15s, opacity 0.2s',
   '&:hover': {

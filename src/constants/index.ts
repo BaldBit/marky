@@ -9,10 +9,13 @@ export const RECENT_PAGES_KEY = 'recentPages';
 export const BACKUP_REMINDER_KEY = 'backupReminder';
 export const NOTES_LAYOUT_KEY = 'notesLayout';
 export const COLOR_MODE_KEY = 'colorMode';
+export const THEME_KEY = 'theme';
 /** Whether text is written as Markdown or as it looks. */
 export const EDITOR_MODE_KEY = 'editorMode';
 /** Whether Markdown has its preview beside it, where there is room. */
 export const PREVIEW_BESIDE_KEY = 'previewBeside';
+/** The color that public/frame.js gives the window until the app has loaded. */
+export const FRAME_COLOR_KEY = 'frameColor';
 /** The settings that go along to other devices, with when they changed. */
 export const SETTINGS_KEY = 'settings';
 

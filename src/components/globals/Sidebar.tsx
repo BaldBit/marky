@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react';
 import { Alert, Box, Button, Stack, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/AddRounded';
 import BoardIcon from '@mui/icons-material/ViewKanbanOutlined';
+import ThemeIcon from '@mui/icons-material/PaletteOutlined';
 import NotesIcon from '@mui/icons-material/StickyNote2Outlined';
 import PasteIcon from '@mui/icons-material/ContentPasteRounded';
 import CalendarIcon from '@mui/icons-material/CalendarMonthOutlined';
@@ -15,6 +16,7 @@ import SearchIcon from '@mui/icons-material/SearchRounded';
 import SettingsIcon from '@mui/icons-material/SettingsRounded';
 import TasksIcon from '@mui/icons-material/ChecklistRounded';
 
+import { AppearanceProps } from '@hooks/useAppearance';
 import { useBackup } from '@hooks/useBackup';
 import { useCommands } from '@hooks/useCommands';
 import { useNewNote, useNotes } from '@hooks/useNotes';
@@ -28,7 +30,7 @@ import NavRow from '@ui/NavRow';
 import SponsorBadge from '@ui/SponsorBadge';
 import { tint } from '@ui/theme';
 
-import { COLOR_MODES, ColorModeProps } from './ColorModeSwitch';
+import { COLOR_MODES } from './ColorModeSwitch';
 import CloudStatus from './CloudStatus';
 import PageLinks from './PageLinks';
 import PageTree from './PageTree';
@@ -36,7 +38,7 @@ import SelectionBar from './SelectionBar';
 import SettingsDialog, { SettingsTab } from './SettingsDialog';
 import SpaceSwitcher from './SpaceSwitcher';
 
-type Props = ColorModeProps & {
+type Props = AppearanceProps & {
   space?: Space;
   favourites: Page[];
   currentPageId?: string;
@@ -54,7 +56,7 @@ export default function Sidebar({
   view,
   onSearch,
   onNewPage,
-  ...colorModeProps
+  ...appearanceProps
 }: Props) {
   const { spaces, workspace } = useStore();
   const backup = useBackup();
@@ -112,13 +114,20 @@ export default function Sidebar({
       icon: <Icon fontSize="small" />,
       run: () => navigate(url),
     })),
-    ...COLOR_MODES.filter(({ value }) => value !== colorModeProps.colorMode).map(({ value, label, Icon }) => ({
+    ...COLOR_MODES.filter(({ value }) => value !== appearanceProps.colorMode).map(({ value, label, Icon }) => ({
       group: 'Marky',
       title: value === 'system' ? 'Light or dark like the device' : `${label} mode`,
       words: 'theme appearance color',
       icon: <Icon fontSize="small" />,
-      run: () => colorModeProps.onColorModeChange(value),
+      run: () => appearanceProps.onColorModeChange(value),
     })),
+    {
+      group: 'Marky',
+      title: 'Choose a theme',
+      words: 'appearance color gradient',
+      icon: <ThemeIcon fontSize="small" />,
+      run: () => setSettingsTab('appearance'),
+    },
     {
       group: 'Marky',
       title: 'Settings and backup',
@@ -162,8 +171,8 @@ export default function Sidebar({
             onClick={onNewPage}
             sx={{
               my: 1.25,
-              color: '#004d40',
-              backgroundColor: '#e0f2f1',
+              color: 'background.default',
+              backgroundColor: ({ colors }) => `color-mix(in srgb, ${colors.accent} 12%, white)`,
               '&:hover': { backgroundColor: 'common.white' },
             }}
           >
@@ -290,7 +299,7 @@ export default function Sidebar({
           backup={backup}
           initialTab={settingsTab}
           onClose={() => setSettingsTab(null)}
-          {...colorModeProps}
+          {...appearanceProps}
         />
       )}
     </Stack>

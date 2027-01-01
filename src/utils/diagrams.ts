@@ -2,6 +2,8 @@
 // tags, so it cannot be imported as a module.
 import scriptUrl from '@mermaid-js/tiny/dist/mermaid.tiny.js?url';
 
+import type { ThemeColors } from './themes';
+
 type Mermaid = {
   initialize: (config: object) => void;
   render: (id: string, code: string) => Promise<{ svg: string }>;
@@ -33,33 +35,22 @@ const load = () => {
   return loading;
 };
 
-const getColors = (isDark: boolean) =>
-  isDark
-    ? {
-        darkMode: true,
-        background: '#111b19',
-        primaryColor: '#1d3a35',
-        primaryTextColor: '#e4ecea',
-        primaryBorderColor: '#4db6ac',
-        lineColor: '#9fb2ae',
-        secondaryColor: '#22312e',
-        tertiaryColor: '#182522',
-      }
-    : {
-        background: '#ffffff',
-        primaryColor: '#e0f2f1',
-        primaryTextColor: '#14211e',
-        primaryBorderColor: '#00796b',
-        lineColor: '#566864',
-        secondaryColor: '#f2f7f6',
-        tertiaryColor: '#f2f7f6',
-      };
+const toVariables = ({ isDark, accent, paper, raised, soft, text, mutedText }: ThemeColors) => ({
+  darkMode: isDark,
+  background: paper,
+  primaryColor: isDark ? raised : soft,
+  primaryTextColor: text,
+  primaryBorderColor: accent,
+  lineColor: mutedText,
+  secondaryColor: soft,
+  tertiaryColor: soft,
+});
 
 let count = 0;
 let last: Promise<unknown> = Promise.resolve();
 
 /** Draws a diagram as an SVG. Fails with a message when the text is not a diagram. */
-export const renderDiagram = (code: string, isDark: boolean): Promise<string> => {
+export const renderDiagram = (code: string, colors: ThemeColors): Promise<string> => {
   const draw = async () => {
     const mermaid = await load();
     mermaid.initialize({
@@ -71,7 +62,7 @@ export const renderDiagram = (code: string, isDark: boolean): Promise<string> =>
       flowchart: { htmlLabels: false },
       theme: 'base',
       fontFamily: '"Urbanist Variable", sans-serif',
-      themeVariables: getColors(isDark),
+      themeVariables: toVariables(colors),
     });
     return (await mermaid.render(`diagram-${++count}`, code)).svg;
   };

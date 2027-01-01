@@ -5,13 +5,16 @@ import {
   NOTES_LAYOUT_KEY,
   RECENT_PAGES_KEY,
   SETTINGS_KEY,
+  THEME_KEY,
 } from '@constants/index';
 
 import type { SettingValues } from './syncSettings';
+import { isThemeName } from './themes';
 
 /** The settings that go along to other devices, and what each can be. The others depend on the screen. */
 const SYNCED: Record<string, (value: unknown) => boolean> = {
   [COLOR_MODE_KEY]: (value) => ['light', 'system', 'dark'].includes(value as string),
+  [THEME_KEY]: isThemeName,
   [EDITOR_MODE_KEY]: (value) => ['markdown', 'formatted'].includes(value as string),
   [NOTES_LAYOUT_KEY]: (value) => ['canvas', 'grid', 'list'].includes(value as string),
   [LAST_SPACE_KEY]: (value) => typeof value === 'string',

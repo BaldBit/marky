@@ -17,7 +17,7 @@ type Props = {
   children: ReactNode;
 };
 
-/** A teal frame with the page as a sheet on it. The sidebar is part of the frame, or a drawer on small screens. */
+/** A frame in the colors of the theme with the page as a sheet on it. The sidebar is part of the frame, or a drawer on small screens. */
 export default function Shell({ sidebar, topBarAction, location, isFocused, children }: Props) {
   const isWide = useMediaQuery<Theme>((theme) => theme.breakpoints.up('md'), { noSsr: true });
   const [isOpen, setIsOpen] = useState(false);
@@ -26,7 +26,12 @@ export default function Shell({ sidebar, topBarAction, location, isFocused, chil
   useEffect(() => setIsOpen(false), [location, isWide]);
 
   return (
-    <Stack direction={{ md: 'row' }} height="100%" color="common.white" bgcolor="background.default">
+    <Stack
+      direction={{ md: 'row' }}
+      height="100%"
+      color="common.white"
+      sx={{ background: ({ colors }) => colors.frame }}
+    >
       {!isWide && !isFocused && (
         <Stack component="header" direction="row" alignItems="center" spacing={0.5} px={1} height={56} flexShrink={0}>
           <IconButton
@@ -57,8 +62,8 @@ export default function Shell({ sidebar, topBarAction, location, isFocused, chil
             width: { xs: 'min(320px, 86vw)', md: SIDEBAR_WIDTH },
             border: 0,
             color: 'common.white',
-            backgroundColor: 'background.default',
-            backgroundImage: 'none',
+            // Beside the page it shows the frame behind it, so that a gradient goes on around the page.
+            background: ({ colors }) => (isWide ? 'none' : colors.frame),
           },
         }}
         sx={{ height: { md: '100%' }, flexShrink: 0 }}

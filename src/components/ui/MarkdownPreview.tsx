@@ -32,7 +32,7 @@ type Props = {
 export default function MarkdownPreview({ markdown, isExpanded, fontSize, onReady, onTask }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const isLive = !!onTask;
-  const isDark = useTheme().palette.mode === 'dark';
+  const { colors } = useTheme();
   /** The blocks that are shown, as they were before images and diagrams were put in, and how they were made. */
   const shown = useRef<{ keys: string[]; settings: unknown[] }>({ keys: [], settings: [] });
   useEffect(
@@ -47,7 +47,7 @@ export default function MarkdownPreview({ markdown, isExpanded, fontSize, onRead
     // Only the blocks that changed are replaced. Otherwise every image and diagram would flicker while typing.
     const blocks = Array.from(content.childNodes);
     const keys = blocks.map(toKey);
-    const settings = [isDark, isExpanded, isLive];
+    const settings = [colors, isExpanded, isLive];
     const old = settings.every((value, index) => value === shown.current.settings[index]) ? shown.current.keys : [];
     const first = countSame(keys, old);
     const last = countSame(keys.slice(first).reverse(), old.slice(first).reverse());
@@ -72,7 +72,7 @@ export default function MarkdownPreview({ markdown, isExpanded, fontSize, onRead
       await image.decode();
     });
     const diagrams = findDiagrams(content).map(({ block, code }) =>
-      renderDiagram(code, isDark).then(
+      renderDiagram(code, colors).then(
         (svg) => {
           const diagram = document.createElement('div');
           diagram.innerHTML = svg;
@@ -94,7 +94,7 @@ export default function MarkdownPreview({ markdown, isExpanded, fontSize, onRead
       isCurrent = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [markdown, isDark, isExpanded, isLive]);
+  }, [markdown, colors, isExpanded, isLive]);
 
   const handleOnClick = ({ target }: MouseEvent) => {
     if (!(target instanceof HTMLInputElement) || !target.matches(CHECKBOX)) return;

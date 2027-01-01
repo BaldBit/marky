@@ -9,8 +9,12 @@ import { downloadZip, Files, getPagePaths, readImagesOf, toFiles, toRelativeUrl 
 import { getTitle } from './index';
 import { getAncestors, getChildren } from './pageTree';
 import { findDiagrams, renderMarkdown } from './renderMarkdown';
+import { DEFAULT_THEME, getColors } from './themes';
 import { SEARCH_SCRIPT, SEARCH_SCRIPT_HASH, toSearchIndex } from './websiteSearch';
 import { WEBSITE_STYLE } from './websiteStyle';
+
+/** A website always has the usual colors, as in its style. */
+const WEBSITE_COLORS = getColors(DEFAULT_THEME, false);
 
 const escapeHtml = (text: string) =>
   text.replace(/[&<>"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[char]!));
@@ -165,7 +169,7 @@ ${main}
 const drawDiagrams = async (pages: Page[]) => {
   const diagrams: Diagrams = new Map();
   for (const { code } of pages.flatMap((page) => findDiagrams(renderMarkdown(page.content)))) {
-    const svg = diagrams.has(code) ? undefined : await renderDiagram(code, false).catch(() => undefined);
+    const svg = diagrams.has(code) ? undefined : await renderDiagram(code, WEBSITE_COLORS).catch(() => undefined);
     if (svg) diagrams.set(code, svg);
   }
   return diagrams;

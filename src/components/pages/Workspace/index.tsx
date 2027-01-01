@@ -14,6 +14,7 @@ import SearchIcon from '@mui/icons-material/SearchRounded';
 
 import { useStore } from '@store';
 import { LAST_SPACE_KEY, SPLIT_QUERY } from '@constants/index';
+import { AppearanceProps } from '@hooks/useAppearance';
 import { Command, CommandsContext } from '@hooks/useCommands';
 import { FocusModeContext } from '@hooks/useFocusMode';
 import { useLocalStorage } from '@hooks/useLocalStorage';
@@ -26,7 +27,6 @@ import { getTitle } from '@utils/index';
 import { hasSelectedText } from '@utils/keyboard';
 import { findPageIds } from '@utils/links';
 import { getLivePages, liveSpaces } from '@utils/pageTree';
-import { ColorModeProps } from '@globals/ColorModeSwitch';
 import BoardView from '@globals/BoardView';
 import CalendarView from '@globals/CalendarView';
 import ClipDialog from '@globals/ClipDialog';
@@ -44,7 +44,7 @@ import TrashView from '@globals/TrashView';
 import Shell from '@layouts/Shell';
 import { riseIn, toPaneTheme } from '@ui/theme';
 
-export default function WorkspacePage(colorModeProps: ColorModeProps) {
+export default function WorkspacePage(appearanceProps: AppearanceProps) {
   const { status, spaces, pages, notes } = useStore();
   const route = useRoute();
   const [lastSpaceId, setLastSpaceId] = useLocalStorage<string | null>(LAST_SPACE_KEY, null);
@@ -233,7 +233,7 @@ export default function WorkspacePage(colorModeProps: ColorModeProps) {
                     view={route.view}
                     onSearch={() => openSearch()}
                     onNewPage={openDialog}
-                    {...colorModeProps}
+                    {...appearanceProps}
                   />
                 }
               >

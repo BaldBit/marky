@@ -28,7 +28,9 @@ function Picture() {
         color: 'primary.main',
         '& .paper': { fill: palette.background.paper, stroke: palette.divider },
         '& .edge': { fill: 'none', stroke: palette.divider },
-        '& .side': { fill: palette.mode === 'dark' ? '#00332b' : '#004d40' },
+        '& .side': { fill: palette.background.default },
+        '& .cover-start': { stopColor: palette.primary.dark },
+        '& .cover-end': { stopColor: palette.primary.light },
         '& .ink': { fill: palette.text.primary, opacity: 0.75 },
         '& .line': { fill: palette.text.primary, opacity: 0.16 },
         '& .soft': { fill: 'currentColor', opacity: 0.14 },
@@ -38,8 +40,8 @@ function Picture() {
     >
       <defs>
         <linearGradient id="welcome-cover" x2="1">
-          <stop stopColor="#00695c" />
-          <stop offset="1" stopColor="#4db6ac" />
+          <stop className="cover-start" />
+          <stop className="cover-end" offset="1" />
         </linearGradient>
         <clipPath id="welcome-window">
           <rect x="10" y="20" width="380" height="250" rx="16" />

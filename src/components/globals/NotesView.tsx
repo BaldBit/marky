@@ -537,7 +537,7 @@ export default function NotesView({ space }: Props) {
             borderRadius: 3,
             zIndex: 3,
             color: 'common.white',
-            bgcolor: '#004d40',
+            bgcolor: 'background.default',
             boxShadow: '0 10px 28px rgba(0, 0, 0, 0.3)',
             animation: dropIn,
             '& .Mui-disabled': { color: 'inherit !important', opacity: 0.5 },

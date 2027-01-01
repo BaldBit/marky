@@ -5,8 +5,10 @@ import AppearanceIcon from '@mui/icons-material/PaletteOutlined';
 import ExampleIcon from '@mui/icons-material/ScienceOutlined';
 import InstallIcon from '@mui/icons-material/InstallDesktopRounded';
 import MoreIcon from '@mui/icons-material/TuneRounded';
+import LightOrDarkIcon from '@mui/icons-material/Contrast';
 import StorageIcon from '@mui/icons-material/CloudOutlined';
 
+import { AppearanceProps } from '@hooks/useAppearance';
 import { Backup } from '@hooks/useBackup';
 import { useInstallPrompt } from '@hooks/useInstallPrompt';
 import { useStore } from '@store';
@@ -14,9 +16,10 @@ import { riseIn, tint } from '@ui/theme';
 
 import BackupSettings from './BackupSettings';
 import CloudSettings from './CloudSettings';
-import ColorModeSwitch, { ColorModeProps } from './ColorModeSwitch';
+import ColorModeSwitch from './ColorModeSwitch';
 import SettingsCard from './SettingsCard';
 import StorageProtection from './StorageProtection';
+import ThemePicker from './ThemePicker';
 
 const TABS = [
   {
@@ -34,16 +37,23 @@ const TABS = [
     detail: 'A copy of everything, to go back to when something is lost.',
     Icon: BackupIcon,
   },
-  { id: 'appearance', label: 'Appearance', title: 'Appearance', detail: 'How Marky looks.', Icon: AppearanceIcon },
+  {
+    id: 'appearance',
+    label: 'Appearance',
+    title: 'Appearance',
+    detail: 'How Marky looks, also on your other devices when your pages are in a cloud.',
+    Icon: AppearanceIcon,
+  },
   { id: 'more', label: 'More', title: 'More', detail: 'Get more out of Marky.', Icon: MoreIcon },
 ] as const;
 
 export type SettingsTab = typeof TABS[number]['id'];
 
-type Props = ColorModeProps & { backup: Backup; initialTab: SettingsTab; onClose: () => void };
+type Props = AppearanceProps & { backup: Backup; initialTab: SettingsTab; onClose: () => void };
 
-export default function SettingsDialog({ backup, initialTab, onClose, ...colorModeProps }: Props) {
+export default function SettingsDialog({ backup, initialTab, onClose, ...appearanceProps }: Props) {
   const isWide = useMediaQuery<Theme>((theme) => theme.breakpoints.up('sm'), { noSsr: true });
+  const { colorMode, onColorModeChange, themeName, onThemeChange } = appearanceProps;
   const install = useInstallPrompt();
   const { workspace } = useStore();
   const [tab, setTab] = useState(initialTab);
@@ -65,13 +75,14 @@ export default function SettingsDialog({ backup, initialTab, onClose, ...colorMo
     ),
     backup: <BackupSettings backup={backup} />,
     appearance: (
-      <SettingsCard
-        icon={<AppearanceIcon />}
-        title="Light or dark"
-        detail="Goes along to your other devices when your pages are in a cloud."
-      >
-        <ColorModeSwitch {...colorModeProps} />
-      </SettingsCard>
+      <>
+        <SettingsCard icon={<LightOrDarkIcon />} title="Light or dark">
+          <ColorModeSwitch colorMode={colorMode} onColorModeChange={onColorModeChange} />
+        </SettingsCard>
+        <SettingsCard icon={<AppearanceIcon />} title="Theme" detail="Each one has a light and a dark version.">
+          <ThemePicker themeName={themeName} onThemeChange={onThemeChange} />
+        </SettingsCard>
+      </>
     ),
     more: (
       <>

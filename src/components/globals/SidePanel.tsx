@@ -2,7 +2,7 @@ import { ReactNode } from 'react';
 import { Box, Grow, IconButton, Stack, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/CloseRounded';
 
-import { getRaisedColor, PANEL_WIDTHS, READING_WIDTH, TOOLBAR_HEIGHT } from '@ui/theme';
+import { PANEL_WIDTHS, READING_WIDTH, TOOLBAR_HEIGHT } from '@ui/theme';
 
 /** Between a card and what is around it. */
 const GAP = 16;
@@ -56,7 +56,7 @@ export default function SidePanel({ side, title, isShown, onHide, children }: Pr
             border: 1,
             borderColor: 'divider',
             borderRadius: '16px',
-            bgcolor: ({ palette }) => getRaisedColor(palette.mode),
+            bgcolor: ({ colors }) => colors.raised,
             boxShadow: '0 6px 24px rgba(0, 0, 0, 0.14)',
           }}
         >

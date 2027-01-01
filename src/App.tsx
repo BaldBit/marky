@@ -1,11 +1,12 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import CssBaseline from '@mui/material/CssBaseline';
 import { alpha, GlobalStyles, ThemeProvider } from '@mui/material';
 
+import { FRAME_COLOR_KEY } from '@constants/index';
 import { StoreProvider } from '@store';
 import { CloudProvider } from '@hooks/useCloud';
-import { useColorMode } from '@hooks/useColorMode';
-import { darkTheme, lightTheme } from '@ui/theme';
+import { useAppearance } from '@hooks/useAppearance';
+import { createAppTheme } from '@ui/theme';
 import { codeVariables } from '@ui/theme/codeMirror';
 import OfflineSupport from '@globals/OfflineSupport';
 import WorkspacePage from '@pages/Workspace';
@@ -35,12 +36,18 @@ const defaultStyles = (
 );
 
 function App() {
-  const { colorMode, setColorMode, isDark } = useColorMode();
-  const theme = isDark ? darkTheme : lightTheme;
+  const { isDark, ...appearanceProps } = useAppearance();
+  const { themeName } = appearanceProps;
+  const theme = useMemo(() => createAppTheme(themeName, isDark), [themeName, isDark]);
 
   useEffect(() => {
     // Colors the browser's bar on phones, and the title bar of the installed app.
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.palette.background.default);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.colors.frameColor);
+    try {
+      localStorage.setItem(FRAME_COLOR_KEY, theme.colors.frameColor);
+    } catch (error) {
+      console.error(error);
+    }
   }, [theme]);
 
   return (
@@ -49,7 +56,7 @@ function App() {
         <CssBaseline />
         {defaultStyles}
         <CloudProvider>
-          <WorkspacePage colorMode={colorMode} onColorModeChange={setColorMode} />
+          <WorkspacePage {...appearanceProps} />
         </CloudProvider>
         <OfflineSupport />
       </ThemeProvider>
