@@ -1,6 +1,7 @@
 import { ReactNode, useMemo } from 'react';
 import { Box, Button, Stack, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/AddRounded';
+import BookmarkIcon from '@mui/icons-material/BookmarkAddRounded';
 
 import { useStore } from '@store';
 import { useNotes } from '@hooks/useNotes';
@@ -35,11 +36,11 @@ function Section({ id, title, action, isBox, children }: SectionProps) {
       minWidth={0}
       sx={isBox ? { p: 2.5, borderRadius: 2, bgcolor: tint(4) } : undefined}
     >
-      <Stack direction="row" alignItems="center" minHeight={36} mb={1}>
+      <Stack direction="row" flexWrap="wrap" alignItems="center" minHeight={36} mb={1}>
         <Typography id={id} component="h2" fontWeight={700} fontSize="1.125rem" flexGrow={1}>
           {title}
         </Typography>
-        {action}
+        <Box ml="auto">{action}</Box>
       </Stack>
       {children}
     </Box>
@@ -53,10 +54,19 @@ type Props = {
   favourites: Page[];
   importOptions: ImportOption[];
   onNewPage: () => void;
+  onSaveFromWeb?: () => void;
 };
 
 /** What a space shows while none of its pages is open: what is due, what was open last, and room for a note. */
-export default function SpaceHome({ space, isEmpty, recentPages, favourites, importOptions, onNewPage }: Props) {
+export default function SpaceHome({
+  space,
+  isEmpty,
+  recentPages,
+  favourites,
+  importOptions,
+  onNewPage,
+  onSaveFromWeb,
+}: Props) {
   const { spaces, pages, notes: allNotes } = useStore();
   const { notes, add, setTask } = useNotes(space);
   const { items, setDone, setDue } = useTasks('space', space);
@@ -183,9 +193,16 @@ export default function SpaceHome({ space, isEmpty, recentPages, favourites, imp
               id="recent-pages"
               title="Recent pages"
               action={
-                <Button variant="text" size="small" startIcon={<AddIcon />} onClick={onNewPage}>
-                  New page
-                </Button>
+                <>
+                  {onSaveFromWeb && (
+                    <Button variant="text" size="small" startIcon={<BookmarkIcon />} onClick={onSaveFromWeb}>
+                      Save from a website
+                    </Button>
+                  )}
+                  <Button variant="text" size="small" startIcon={<AddIcon />} onClick={onNewPage}>
+                    New page
+                  </Button>
+                </>
               }
             >
               <Box display="grid" gap={1.5} gridTemplateColumns="repeat(auto-fill, minmax(min(100%, 250px), 1fr))">

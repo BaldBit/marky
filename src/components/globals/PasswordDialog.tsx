@@ -56,7 +56,7 @@ export default function PasswordDialog({ page, onClose }: Props) {
               </li>
               <li>The history of the page is deleted, because it holds the text as well.</li>
               {!!findImageIds(page.content).length && <li>The images in it are not encrypted.</li>}
-              <li>Backups and exports that you made before still hold the text.</li>
+              <li>Exports and backups from before, also automatic ones, still hold the text.</li>
               <li>The pages inside it are not locked.</li>
             </Typography>
             <TextField

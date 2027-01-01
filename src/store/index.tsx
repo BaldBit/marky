@@ -317,6 +317,15 @@ class Workspace {
     this.broadcast({ reload: true });
   };
 
+  /** Removes everything from this browser, and nothing from the cloud. Can stop using the cloud along with it. */
+  removeAll = async (isLeavingCloud: boolean) => {
+    if (!(await this.save())) throw new Error('There are unsaved changes that could not be saved');
+    await db.clearWorkspace(isLeavingCloud);
+    navigate('#/');
+    await this.load();
+    this.broadcast({ reload: true });
+  };
+
   /** Adds a space with something to try for every feature, and opens it. */
   addExampleSpace = async () => {
     try {

@@ -1,13 +1,17 @@
 import { ReactNode, useState } from 'react';
 import { Box, ButtonBase, ListItemIcon, ListItemText, Menu, MenuItem, Stack, Typography } from '@mui/material';
 import ArticleIcon from '@mui/icons-material/ArticleRounded';
+import CloudIcon from '@mui/icons-material/CloudOutlined';
 import ExploreIcon from '@mui/icons-material/ExploreRounded';
 import ImportIcon from '@mui/icons-material/FileOpenRounded';
 
 import { useStore } from '@store';
+import { useCloud, useHasCloud } from '@hooks/useCloud';
 import { useCreatePage } from '@hooks/useCreatePage';
 import { riseIn, tint } from '@ui/theme';
+import { usableServices } from '@utils/cloudServices';
 
+import { SERVICE_ICONS } from './CloudSettings';
 import { ImportOption } from './NewPageOptions';
 
 /** What a space looks like once there is something in it. */
@@ -98,7 +102,10 @@ type Props = { spaceId: string; importOptions: ImportOption[] };
 export default function Welcome({ spaceId, importOptions }: Props) {
   const { workspace } = useStore();
   const createPage = useCreatePage();
+  const { connect } = useCloud();
+  const hasCloud = useHasCloud();
   const [importMenu, setImportMenu] = useState<HTMLElement | null>(null);
+  const [cloudMenu, setCloudMenu] = useState<HTMLElement | null>(null);
   const [isAdding, setIsAdding] = useState(false);
 
   const handleOnExample = async () => {
@@ -116,10 +123,21 @@ export default function Welcome({ spaceId, importOptions }: Props) {
     },
     {
       label: 'Bring in what you have',
-      detail: 'Markdown, HTML or a backup',
+      detail: 'Files, folders or an article from a website',
       icon: <ImportIcon />,
       onClick: setImportMenu,
     },
+    ...(usableServices.length && hasCloud === false
+      ? [
+          {
+            label: usableServices.length > 1 ? 'Use my cloud storage' : `Use my ${usableServices[0].name}`,
+            detail: 'Open the pages you have there, or keep new ones in it',
+            icon: <CloudIcon />,
+            onClick: (anchor: HTMLElement) =>
+              usableServices.length > 1 ? setCloudMenu(anchor) : connect(usableServices[0]),
+          },
+        ]
+      : []),
     {
       label: isAdding ? 'Adding the example…' : 'Explore an example',
       detail: 'A filled space to try everything in',
@@ -139,7 +157,10 @@ export default function Welcome({ spaceId, importOptions }: Props) {
       <Box>
         <Typography variant="h1">Your pages, notes and tasks in one place</Typography>
         <Typography color="text.secondary" mt={1.5} mb={3} maxWidth={460}>
-          Marky works without an account and without a connection. Everything you write stays in this browser.
+          Marky works without an account and without a connection.{' '}
+          {hasCloud
+            ? 'What you write is saved on this device and in your cloud storage.'
+            : 'Everything you write stays in this browser.'}
         </Typography>
         <Stack gap={1}>
           {choices.map(({ label, detail, icon, onClick }, index) => (
@@ -189,6 +210,20 @@ export default function Welcome({ spaceId, importOptions }: Props) {
           >
             <ListItemIcon>{icon}</ListItemIcon>
             <ListItemText primary={label} secondary={detail} />
+          </MenuItem>
+        ))}
+      </Menu>
+      <Menu anchorEl={cloudMenu} open={!!cloudMenu} onClose={() => setCloudMenu(null)}>
+        {usableServices.map((service) => (
+          <MenuItem
+            key={service.id}
+            onClick={() => {
+              setCloudMenu(null);
+              connect(service);
+            }}
+          >
+            <ListItemIcon>{SERVICE_ICONS[service.id]}</ListItemIcon>
+            <ListItemText primary={service.name} secondary={service.accounts} />
           </MenuItem>
         ))}
       </Menu>

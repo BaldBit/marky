@@ -68,7 +68,13 @@ Export your space as HTML in Confluence, then drop the zip on Marky. The page hi
 
 ## Good to know
 
-Because your pages are only in your browser, **clearing the site's data deletes them**. Download a backup regularly from **Settings and backup**; Marky reminds you. There is no syncing between devices and no working together on a page at the same time.
+By default your pages are only in your browser, so **clearing the site's data deletes them**. There are three ways to keep them safe:
+
+- **Your own OneDrive or Google Drive**: Marky keeps your pages and settings the same on all your devices, also phones, and still works without a connection. There is no server of ours in between. If you host Marky yourself, set this up once for [OneDrive](docs/onedrive.md) and [Google Drive](docs/google-drive.md).
+- **A folder**, in Chrome or Edge on a computer: Marky keeps a backup there by itself. If the folder is in iCloud Drive, Dropbox or Google Drive, it can also keep several computers in sync.
+- **A backup file** that you download. Marky reminds you.
+
+There is no working together on a page at the same time.
 
 ## Support Marky
 

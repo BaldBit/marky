@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { Alert, Box, Button, Stack, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/AddRounded';
 import BoardIcon from '@mui/icons-material/ViewKanbanOutlined';
 import NotesIcon from '@mui/icons-material/StickyNote2Outlined';
 import PasteIcon from '@mui/icons-material/ContentPasteRounded';
 import CalendarIcon from '@mui/icons-material/CalendarMonthOutlined';
+import CloudIcon from '@mui/icons-material/CloudOutlined';
 import DownloadIcon from '@mui/icons-material/DownloadRounded';
 import SpaceIcon from '@mui/icons-material/FolderOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineRounded';
@@ -28,10 +29,11 @@ import SponsorBadge from '@ui/SponsorBadge';
 import { tint } from '@ui/theme';
 
 import { COLOR_MODES, ColorModeProps } from './ColorModeSwitch';
+import CloudStatus from './CloudStatus';
 import PageLinks from './PageLinks';
 import PageTree from './PageTree';
 import SelectionBar from './SelectionBar';
-import SettingsDialog from './SettingsDialog';
+import SettingsDialog, { SettingsTab } from './SettingsDialog';
 import SpaceSwitcher from './SpaceSwitcher';
 
 type Props = ColorModeProps & {
@@ -58,10 +60,13 @@ export default function Sidebar({
   const backup = useBackup();
   const openNewNote = useNewNote();
   const { addCopied } = useNotes(space);
-  const [isInSettings, setIsInSettings] = useState(false);
+  const [isBackupAlertClosed, setIsBackupAlertClosed] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);
   // The pages that are picked to do something with all of them.
   const [selection, setSelection] = useState<{ spaceId: string; ids: string[] } | null>(null);
-  const selectedIds = selection && selection.spaceId === space?.id ? selection.ids : null;
+  const spaceId = space?.id;
+  const selectedIds = selection && selection.spaceId === spaceId ? selection.ids : null;
+  const handleOnSelect = useCallback((ids: string[]) => spaceId && setSelection({ spaceId, ids }), [spaceId]);
 
   const home = space ? spaceUrl(space.id) : '#/';
   useCommands([
@@ -118,7 +123,14 @@ export default function Sidebar({
       group: 'Marky',
       title: 'Settings and backup',
       icon: <SettingsIcon fontSize="small" />,
-      run: () => setIsInSettings(true),
+      run: () => setSettingsTab('storage'),
+    },
+    {
+      group: 'Marky',
+      title: 'Choose where my pages are kept',
+      words: 'storage cloud sync google drive devices',
+      icon: <CloudIcon fontSize="small" />,
+      run: () => setSettingsTab('storage'),
     },
     {
       group: 'Marky',
@@ -229,7 +241,7 @@ export default function Sidebar({
               spaceId={space.id}
               currentPageId={currentPageId}
               selectedIds={selectedIds}
-              onSelect={(ids) => setSelection({ spaceId: space.id, ids })}
+              onSelect={handleOnSelect}
             />
           </>
         )}
@@ -238,6 +250,22 @@ export default function Sidebar({
         <SelectionBar spaceId={space.id} selectedIds={selectedIds} onDone={() => setSelection(null)} />
       )}
       <Stack spacing={0.25} p={1.5} borderTop={1} borderColor={tint(14)}>
+        {(backup.folder?.status === 'paused' || backup.folder?.status === 'failed') && !isBackupAlertClosed && (
+          <Alert
+            severity="warning"
+            sx={{ mb: 1, '& .MuiAlert-message': { flexGrow: 1 } }}
+            onClose={() => setIsBackupAlertClosed(true)}
+          >
+            {backup.folder.status === 'paused' ? 'Automatic backup is paused.' : 'Automatic backup is not working.'}
+            <Button
+              size="small"
+              onClick={backup.folder.status === 'paused' ? backup.resume : () => setSettingsTab('backup')}
+              sx={{ mt: 1, display: 'block' }}
+            >
+              {backup.folder.status === 'paused' ? 'Allow the folder' : 'See what is wrong'}
+            </Button>
+          </Alert>
+        )}
         {backup.isReminding && (
           <Alert severity="info" sx={{ mb: 1, '& .MuiAlert-message': { flexGrow: 1 } }} onClose={backup.remindLater}>
             Your pages are only in this browser.
@@ -246,17 +274,25 @@ export default function Sidebar({
             </Button>
           </Alert>
         )}
+        <CloudStatus onOpenSettings={() => setSettingsTab('storage')} />
         <NavRow href={TRASH_URL} aria-current={view === 'trash' ? 'page' : undefined}>
           <DeleteOutlineIcon fontSize="small" /> Trash
         </NavRow>
-        <NavRow onClick={() => setIsInSettings(true)}>
+        <NavRow onClick={() => setSettingsTab('storage')}>
           <SettingsIcon fontSize="small" /> Settings and backup
         </NavRow>
         <Box px={1.5} pt={1}>
           <SponsorBadge />
         </Box>
       </Stack>
-      {isInSettings && <SettingsDialog backup={backup} onClose={() => setIsInSettings(false)} {...colorModeProps} />}
+      {settingsTab && (
+        <SettingsDialog
+          backup={backup}
+          initialTab={settingsTab}
+          onClose={() => setSettingsTab(null)}
+          {...colorModeProps}
+        />
+      )}
     </Stack>
   );
 }

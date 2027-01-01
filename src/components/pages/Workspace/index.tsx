@@ -21,6 +21,7 @@ import { useRecentPages } from '@hooks/useRecentPages';
 import { NewNoteContext, useNotes } from '@hooks/useNotes';
 import { besideUrl, navigate, NOTES_URL, pageUrl, redirect, useRoute } from '@hooks/useRoute';
 import { Note } from '@type/workspace.types';
+import { Clip, readClip, readShare } from '@utils/clip';
 import { getTitle } from '@utils/index';
 import { hasSelectedText } from '@utils/keyboard';
 import { findPageIds } from '@utils/links';
@@ -28,6 +29,7 @@ import { getLivePages, liveSpaces } from '@utils/pageTree';
 import { ColorModeProps } from '@globals/ColorModeSwitch';
 import BoardView from '@globals/BoardView';
 import CalendarView from '@globals/CalendarView';
+import ClipDialog from '@globals/ClipDialog';
 import CreatePage from '@globals/CreatePage';
 import LinkPreview from '@globals/LinkPreview';
 import NoteDialog from '@globals/NoteDialog';
@@ -86,6 +88,8 @@ export default function WorkspacePage(colorModeProps: ColorModeProps) {
     availableSpaces.find(({ id }) => id === lastSpaceId) ??
     availableSpaces.at(0);
   const { create } = useNotes(space);
+  // What the bookmark or the share menu brought from another site.
+  const [clip, setClip] = useState<Clip | null>(null);
 
   useEffect(() => {
     if (space && space.id !== lastSpaceId) setLastSpaceId(space.id);
@@ -111,6 +115,24 @@ export default function WorkspacePage(colorModeProps: ColorModeProps) {
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [openSearch]);
+
+  useEffect(() => {
+    const takeClip = () => {
+      const found = readClip(window.location.hash);
+      if (!found) return;
+      setClip(found);
+      // It can be very long, and would come back with every reload.
+      redirect('#/');
+    };
+    takeClip();
+    const shared = readShare(window.location.search);
+    if (shared) {
+      setClip(shared);
+      window.history.replaceState(null, '', `${window.location.pathname}#/`);
+    }
+    window.addEventListener('hashchange', takeClip);
+    return () => window.removeEventListener('hashchange', takeClip);
+  }, []);
 
   useEffect(() => {
     if (!pageId) setIsFocused(false);
@@ -186,7 +208,7 @@ export default function WorkspacePage(colorModeProps: ColorModeProps) {
       <NewNoteContext.Provider value={openNewNote}>
         <CommandsContext.Provider value={commands}>
           <CreatePage space={space}>
-            {({ openDialog, importOptions }) => (
+            {({ openDialog, importOptions, onSaveFromWeb }) => (
               <Shell
                 location={window.location.hash}
                 isFocused={isFocused}
@@ -226,6 +248,7 @@ export default function WorkspacePage(colorModeProps: ColorModeProps) {
                     onClose={() => setSearch(null)}
                   />
                 )}
+                {clip && space && <ClipDialog clip={clip} space={space} onClose={() => setClip(null)} />}
                 {newNote && <NoteDialog key={newNote.id} note={newNote} onClose={() => setNewNote(null)} />}
                 {openNote && <NoteDialog key={openNote.id} note={openNote} onClose={() => redirect(NOTES_URL)} />}
                 {/* A new key for every view, so that each one arrives. */}
@@ -251,6 +274,7 @@ export default function WorkspacePage(colorModeProps: ColorModeProps) {
                         favourites={favourites}
                         importOptions={importOptions}
                         onNewPage={openDialog}
+                        onSaveFromWeb={onSaveFromWeb}
                       />
                     )}
                   </Box>

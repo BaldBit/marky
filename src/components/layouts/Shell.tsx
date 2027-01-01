@@ -1,7 +1,8 @@
 import { ReactNode, useEffect, useState } from 'react';
-import { Box, Drawer, IconButton, Stack, Theme, useMediaQuery } from '@mui/material';
+import { Badge, Box, Drawer, IconButton, Stack, Theme, useMediaQuery } from '@mui/material';
 import MenuIcon from '@mui/icons-material/MenuRounded';
 
+import { useCloud } from '@hooks/useCloud';
 import Logo from '@ui/Logo';
 import { SIDEBAR_WIDTH } from '@ui/theme';
 
@@ -20,6 +21,7 @@ type Props = {
 export default function Shell({ sidebar, topBarAction, location, isFocused, children }: Props) {
   const isWide = useMediaQuery<Theme>((theme) => theme.breakpoints.up('md'), { noSsr: true });
   const [isOpen, setIsOpen] = useState(false);
+  const { cloud, hasProblem } = useCloud();
 
   useEffect(() => setIsOpen(false), [location, isWide]);
 
@@ -27,8 +29,14 @@ export default function Shell({ sidebar, topBarAction, location, isFocused, chil
     <Stack direction={{ md: 'row' }} height="100%" color="common.white" bgcolor="background.default">
       {!isWide && !isFocused && (
         <Stack component="header" direction="row" alignItems="center" spacing={0.5} px={1} height={56} flexShrink={0}>
-          <IconButton color="inherit" aria-label="Open the sidebar" onClick={() => setIsOpen(true)}>
-            <MenuIcon />
+          <IconButton
+            color="inherit"
+            aria-label={hasProblem ? `Open the sidebar, ${cloud?.service.name} is not syncing` : 'Open the sidebar'}
+            onClick={() => setIsOpen(true)}
+          >
+            <Badge color="warning" variant="dot" invisible={!hasProblem}>
+              <MenuIcon />
+            </Badge>
           </IconButton>
           <Logo />
           <Box flexGrow={1} />

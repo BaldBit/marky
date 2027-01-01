@@ -2,7 +2,10 @@ import uuid from 'short-uuid';
 
 import {
   BackupData,
+  BackupFolder,
   Change,
+  Cloud,
+  CloudFiles,
   NewPage,
   Note,
   NoteGroup,
@@ -19,6 +22,8 @@ import {
 import { findImageIds, findImageIdsOf } from '@utils/links';
 import { getDescendants, isLive, sortByPosition } from '@utils/pageTree';
 import { findExcessVersions, isVersionDue } from '@utils/versions';
+
+import type { SyncState } from '@utils/sync';
 
 import { transact, Transaction } from './connection';
 
@@ -69,6 +74,8 @@ const write = async (tx: Write, change: Change): Promise<Change> => {
       tx.objectStore('originals').delete(id),
       tx.objectStore('versions').delete(versionsOf(id)),
     ]),
+    // Tells the automatic backup that there is something new.
+    tx.objectStore('meta').put(uuid.generate(), 'latestChange'),
   ]);
 
   return change;
@@ -479,19 +486,149 @@ export const readBackupData = () =>
     return { ...(await readWorkspace(tx)), ...(await readNotes(tx)), originals, images, versions };
   });
 
+/** A mark that is different after every change, or undefined when nothing has changed since there is one. */
+export const readLatestChange = () =>
+  transact('readonly', async (tx) => (await tx.objectStore('meta').get('latestChange')) as string | undefined);
+
+export const readBackupFolder = () =>
+  transact('readonly', async (tx) => (await tx.objectStore('meta').get('backupFolder')) as BackupFolder | undefined);
+
+export const writeBackupFolder = (folder: BackupFolder | null) =>
+  transact('readwrite', async (tx) => {
+    const meta = tx.objectStore('meta');
+    await (folder ? meta.put(folder, 'backupFolder') : meta.delete('backupFolder'));
+    if (!folder) await meta.delete('sync');
+  });
+
+/** What the last sync left, and the mark of the latest change. */
+export const readSyncState = () =>
+  transact('readonly', async (tx) => ({
+    state: (await tx.objectStore('meta').get('sync')) as SyncState | undefined,
+    latestChange: (await tx.objectStore('meta').get('latestChange')) as string | undefined,
+  }));
+
+export const readSyncData = () =>
+  transact('readonly', async (tx) => ({
+    rows: { ...(await readWorkspace(tx)), ...(await readNotes(tx)) },
+    imageIds: await tx.objectStore('images').getAllKeys(),
+    state: (await tx.objectStore('meta').get('sync')) as SyncState | undefined,
+    latestChange: (await tx.objectStore('meta').get('latestChange')) as string | undefined,
+  }));
+
+/** Stores what came from other computers, unless something has changed here since it was compared. */
+export const commitSync = (
+  expectedChange: string | undefined,
+  change: Required<Change>,
+  images: StoredImage[],
+  state: Omit<SyncState, 'change'>
+) =>
+  transact('readwrite', async (tx) => {
+    const meta = tx.objectStore('meta');
+    if ((await meta.get('latestChange')) !== expectedChange) return false;
+
+    for (const page of change.pages) {
+      const stored = await tx.objectStore('pages').get(page.id);
+      if (page.lock) {
+        // No readable copy of the text may stay, as when it is locked here.
+        await tx.objectStore('versions').delete(versionsOf(page.id));
+        await tx.objectStore('originals').delete(page.id);
+      } else if (stored && !stored.lock && stored.content.trim() && stored.revision !== page.revision) {
+        const cursor = await tx.objectStore('versions').openCursor(versionsOf(page.id), 'prev');
+        if (isVersionDue(stored, cursor?.value, Date.now())) await addVersion(tx, stored);
+      }
+    }
+    await putImages(tx, images);
+    if (Object.values(change).some((items) => items.length)) await write(tx, change);
+    await meta.put({ ...state, change: (await meta.get('latestChange')) as string | undefined }, 'sync');
+    return true;
+  });
+
+/** Turns syncing with the folder on or off. Without the memory of it, something that is gone here is not taken for deleted. */
+const setSyncing = async (tx: Write, isSyncing: boolean) => {
+  const meta = tx.objectStore('meta');
+  const stored = (await meta.get('backupFolder')) as BackupFolder | undefined;
+  if (stored) await meta.put({ ...stored, isSyncing }, 'backupFolder');
+  if (!isSyncing) await meta.delete('sync');
+};
+
+export const switchSync = (isSyncing: boolean) => transact('readwrite', (tx) => setSyncing(tx, isSyncing));
+
+export const readCloud = () =>
+  transact('readonly', async (tx): Promise<Cloud | undefined> => {
+    const cloud = await tx.objectStore('meta').get('cloud');
+    // At first there was only one.
+    return cloud ? { service: 'oneDrive', ...(cloud as Omit<Cloud, 'service'>) } : undefined;
+  });
+
+const forgetCloudFiles = (tx: Write) =>
+  Promise.all([tx.objectStore('meta').delete('sync'), tx.objectStore('meta').delete('cloudFiles')]);
+
+/** Starts keeping the pages in a cloud, in place of the folder if that was used to sync. */
+export const connectCloud = (cloud: Cloud) =>
+  transact('readwrite', async (tx) => {
+    await setSyncing(tx, false);
+    await forgetCloudFiles(tx);
+    await tx.objectStore('meta').put(cloud, 'cloud');
+  });
+
+/** Changes what is stored about a cloud, unless it is no longer the one in use. */
+export const updateCloud = (id: string, changes: Partial<Cloud>) =>
+  transact('readwrite', async (tx) => {
+    const cloud = (await tx.objectStore('meta').get('cloud')) as Cloud | undefined;
+    if (cloud?.id === id) await tx.objectStore('meta').put({ ...cloud, ...changes }, 'cloud');
+  });
+
+const removeCloud = async (tx: Write) => {
+  await forgetCloudFiles(tx);
+  await tx.objectStore('meta').delete('cloud');
+};
+
+/** Goes back to keeping the pages in this browser only. They stay as they are. */
+export const disconnectCloud = () => transact('readwrite', removeCloud);
+
+/** Everything here counts as new after this, so it is put in the cloud again. */
+export const forgetSync = () => transact('readwrite', forgetCloudFiles);
+
+/** What is known of the files in the cloud: which version of a record each one has. */
+export const readCloudFiles = (id: string) =>
+  transact('readonly', async (tx) => {
+    const stored = (await tx.objectStore('meta').get('cloudFiles')) as { id: string; files: CloudFiles } | undefined;
+    return stored?.id === id ? stored.files : {};
+  });
+
+export const writeCloudFiles = (id: string, files: CloudFiles) =>
+  transact('readwrite', async (tx) => {
+    const cloud = (await tx.objectStore('meta').get('cloud')) as Cloud | undefined;
+    if (cloud?.id === id) await tx.objectStore('meta').put({ id, files }, 'cloudFiles');
+  });
+
+const clearAll = (tx: Write) =>
+  Promise.all([
+    tx.objectStore('spaces').clear(),
+    tx.objectStore('pages').clear(),
+    tx.objectStore('originals').clear(),
+    tx.objectStore('images').clear(),
+    tx.objectStore('versions').clear(),
+    tx.objectStore('notes').clear(),
+    tx.objectStore('noteGroups').clear(),
+  ]);
+
+/** Removes everything from this browser, and nothing from the cloud. Leaves an empty space, as in a new browser. */
+export const clearWorkspace = (isLeavingCloud: boolean) =>
+  transact('readwrite', async (tx) => {
+    await (isLeavingCloud ? removeCloud(tx) : forgetCloudFiles(tx));
+    await clearAll(tx);
+    await write(tx, { spaces: [newSpace('My space', 0)] });
+  });
+
 /** Adds the given records, after removing everything else when `replace` is set. */
 export const writeBackupData = (data: BackupData, replace: boolean) =>
   transact('readwrite', async (tx) => {
     if (replace) {
-      await Promise.all([
-        tx.objectStore('spaces').clear(),
-        tx.objectStore('pages').clear(),
-        tx.objectStore('originals').clear(),
-        tx.objectStore('images').clear(),
-        tx.objectStore('versions').clear(),
-        tx.objectStore('notes').clear(),
-        tx.objectStore('noteGroups').clear(),
-      ]);
+      // Or the other devices would lose everything that is not in the backup.
+      await setSyncing(tx, false);
+      await removeCloud(tx);
+      await clearAll(tx);
     }
 
     const start = nextPosition((await readWorkspace(tx)).spaces);

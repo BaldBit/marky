@@ -10,7 +10,7 @@ import { count } from '@utils/index';
 const toMessage = (error: unknown) => (error instanceof Error ? error.message : 'Something went wrong');
 
 /** Picks a backup, and puts it next to, or in place of, what there is. */
-export default function RestoreBackup() {
+export default function RestoreBackup({ isSyncing }: { isSyncing: boolean }) {
   const { workspace } = useStore();
   const [restoring, setRestoring] = useState<BackupData | null>(null);
   const [isBusy, setIsBusy] = useState(false);
@@ -65,6 +65,11 @@ export default function RestoreBackup() {
                 <strong>Add</strong> puts them in new spaces next to what you have. <strong>Replace</strong> permanently
                 deletes everything you have now, and puts the backup in its place.
               </DialogContentText>
+              {isSyncing && (
+                <DialogContentText>
+                  Replacing also switches off syncing on this device, so that your other devices keep what they have.
+                </DialogContentText>
+              )}
             </Stack>
           </DialogContent>
           <DialogActions>

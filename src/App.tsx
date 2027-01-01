@@ -3,6 +3,7 @@ import CssBaseline from '@mui/material/CssBaseline';
 import { alpha, GlobalStyles, ThemeProvider } from '@mui/material';
 
 import { StoreProvider } from '@store';
+import { CloudProvider } from '@hooks/useCloud';
 import { useColorMode } from '@hooks/useColorMode';
 import { darkTheme, lightTheme } from '@ui/theme';
 import { codeVariables } from '@ui/theme/codeMirror';
@@ -47,7 +48,9 @@ function App() {
       <ThemeProvider theme={theme}>
         <CssBaseline />
         {defaultStyles}
-        <WorkspacePage colorMode={colorMode} onColorModeChange={setColorMode} />
+        <CloudProvider>
+          <WorkspacePage colorMode={colorMode} onColorModeChange={setColorMode} />
+        </CloudProvider>
         <OfflineSupport />
       </ThemeProvider>
     </StoreProvider>

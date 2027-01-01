@@ -147,5 +147,42 @@ export type WorkspaceData = { spaces: Space[]; pages: Page[] };
 
 export type NotesData = { notes: Note[]; noteGroups: NoteGroup[] };
 
+/** The folder for automatic backups. */
+export type BackupFolder = {
+  /** Tells the files of this browser from those of others. */
+  id: string;
+  folder: FileSystemDirectoryHandle;
+  /** When the last backup was written, or 0. */
+  savedAt: number;
+  /** The latest change that is in it. */
+  change?: string;
+  /** Whether other computers get the pages through this folder. */
+  isSyncing?: boolean;
+};
+
+export type CloudServiceId = 'oneDrive' | 'googleDrive';
+
+/** The cloud storage of the user that the pages are kept in. This browser has all of them too. */
+export type Cloud = {
+  /** Different for every time that it is connected. */
+  id: string;
+  service: CloudServiceId;
+  accountId: string;
+  /** The address the user signs in with. */
+  accountName: string;
+  accessToken: string;
+  /** When the access token stops working. */
+  expiresAt: number;
+  /** Gives a new access token. Google has none for apps without a server. */
+  refreshToken?: string;
+  /** When everything was last the same here and there, or 0. */
+  syncedAt: number;
+  /** Whether the pages of this browser may be put together with those that are in the cloud. */
+  isJoining?: boolean;
+};
+
+/** For every file in the cloud, its version there and the version of the record that it has. */
+export type CloudFiles = Record<string, { version: string; tag: string }>;
+
 export type BackupData = WorkspaceData &
   NotesData & { originals: Original[]; images: StoredImage[]; versions: PageVersion[] };

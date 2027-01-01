@@ -1,7 +1,7 @@
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
-/** Writes a shortcut the way that this device does. */
-export const formatShortcut = (key: string) => (isMac ? `⌘${key}` : `Ctrl+${key}`);
+/** Writes a shortcut the way that this device does. The key can have "Shift+" before it. */
+export const formatShortcut = (key: string) => (isMac ? `⌘${key.replace('Shift+', ' + Shift + ')}` : `Ctrl+${key}`);
 
 export const isEditingText = () => !!document.activeElement?.closest('.marky-content');
 export const hasSelectedText = () => isEditingText() && !!window.getSelection()?.toString();

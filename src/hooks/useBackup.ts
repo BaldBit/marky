@@ -6,28 +6,28 @@ import { readBackupData } from '@db/index';
 import { createBackup } from '@utils/backup';
 import { download } from '@utils/exportFiles';
 
+import { useBackupFolder } from './useBackupFolder';
+import { useHasCloud } from './useCloud';
 import { useLocalStorage } from './useLocalStorage';
 
-export type Backup = {
-  /** When the last backup was made, or 0. */
-  backedUpAt: number;
-  /** Whether changes have been without a backup for too long. */
-  isReminding: boolean;
-  backUp: () => Promise<void>;
-  remindLater: () => void;
-};
-
-/** Backs up everything to a file, and tells when the last backup is old. */
-export const useBackup = (): Backup => {
+/** Backs up everything to a file or a folder, and tells when the last backup is old. */
+export const useBackup = () => {
   const { pages, notes, workspace } = useStore();
-  const [{ backedUpAt, remindAt }, setReminder] = useLocalStorage(BACKUP_REMINDER_KEY, { backedUpAt: 0, remindAt: 0 });
+  const [reminder, setReminder] = useLocalStorage(BACKUP_REMINDER_KEY, { backedUpAt: 0, remindAt: 0 });
   const [openedAt] = useState(Date.now);
+  const hasCloud = useHasCloud();
+  const { folder, turnOff, ...folderActions } = useBackupFolder();
 
+  const { remindAt } = reminder;
+  /** When the last backup was made, or 0. */
+  const backedUpAt = Math.max(reminder.backedUpAt, folder?.savedAt ?? 0);
   // Changes since the last backup that have been at risk for a while.
   const oldestAtRisk = Math.min(
     ...[...pages, ...notes].map(({ updatedAt }) => updatedAt).filter((updatedAt) => updatedAt > backedUpAt)
   );
-  const isReminding = openedAt > remindAt && oldestAtRisk < openedAt - BACKUP_REMINDER_INTERVAL;
+  /** Whether changes have been without a backup for too long. A folder and the cloud have their own messages. */
+  const isReminding =
+    folder === null && hasCloud === false && openedAt > remindAt && oldestAtRisk < openedAt - BACKUP_REMINDER_INTERVAL;
 
   const backUp = async () => {
     try {
@@ -45,7 +45,21 @@ export const useBackup = (): Backup => {
     }
   };
 
-  const remindLater = () => setReminder({ backedUpAt, remindAt: openedAt + BACKUP_REMINDER_INTERVAL });
+  const remindLater = () => setReminder({ ...reminder, remindAt: openedAt + BACKUP_REMINDER_INTERVAL });
 
-  return { backedUpAt, isReminding, backUp, remindLater };
+  return {
+    backedUpAt,
+    isReminding,
+    backUp,
+    remindLater,
+    folder,
+    ...folderActions,
+    turnOff: () => {
+      // The backups in the folder are still there, so they count.
+      setReminder({ ...reminder, backedUpAt });
+      return turnOff();
+    },
+  };
 };
+
+export type Backup = ReturnType<typeof useBackup>;

@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+
+import { noteSetting, onSetting } from '@utils/settings';
 
 /**
  * Custom hook for managing a value in local storage.
@@ -20,6 +22,8 @@ export const useLocalStorage = <T>(
     }
   });
 
+  useEffect(() => onSetting(key, (value) => setStoredValue(value as T)), [key]);
+
   /**
    * Function to update the stored value and save it to local storage.
    * @param value - The new value to set.
@@ -28,6 +32,7 @@ export const useLocalStorage = <T>(
     try {
       setStoredValue(value);
       window.localStorage.setItem(key, JSON.stringify(value));
+      noteSetting(key, value);
     } catch (error) {
       console.error(error);
     }

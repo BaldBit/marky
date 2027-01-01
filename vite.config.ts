@@ -56,6 +56,13 @@ export default defineConfig({
         display: 'standalone',
         theme_color: '#004d40',
         background_color: '#004d40',
+        // Puts the installed app in the share menu of Android. The offline worker answers this address, so what is
+        // shared does not go to the server.
+        share_target: {
+          action: './',
+          method: 'GET',
+          params: { title: 'share-title', text: 'share-text', url: 'share-url' },
+        },
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -83,6 +90,7 @@ export default defineConfig({
       },
     },
   ],
+  worker: { plugins: () => [tsconfigPaths()] },
   base: './',
   build: {
     rollupOptions: {

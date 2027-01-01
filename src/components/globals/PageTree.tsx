@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, memo } from 'react';
 import { Box, Checkbox, Collapse, IconButton, Link, Stack, styled, Typography, useMediaQuery } from '@mui/material';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import LockIcon from '@mui/icons-material/LockOutlined';
@@ -45,7 +45,7 @@ type Props = {
 };
 
 /** Lists the pages of a space. Pages can be dragged between, or into, other pages. */
-export default function PageTree({ spaceId, currentPageId, selectedIds, onSelect }: Props) {
+function PageTree({ spaceId, currentPageId, selectedIds, onSelect }: Props) {
   const { pages, workspace } = useStore();
   const [expandedIds, setExpandedIds] = useLocalStorage<string[]>(EXPANDED_PAGES_KEY, []);
   const [draggedId, setDraggedId] = useState<string | null>(null);
@@ -322,3 +322,6 @@ const Row = styled('div', { shouldForwardProp: (prop) => prop !== 'isCurrent' &&
     '&:not(:hover, :focus-within) > a ~ button': { display: isCurrent ? undefined : 'none' },
   },
 }));
+
+/** Drawing thousands of pages takes long, so this only happens when something about them changed. */
+export default memo(PageTree);

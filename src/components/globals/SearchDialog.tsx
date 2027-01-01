@@ -16,7 +16,7 @@ import { count, getTitle } from '@utils/index';
 import { formatShortcut, hasSelectedText, isEditingText, keepFocus } from '@utils/keyboard';
 import { getLiveNotes, getNoteTitle, toNoteContent } from '@utils/noteBoard';
 import { getLivePages, getPath } from '@utils/pageTree';
-import { getTerms, NoteResult, searchNotes, searchPages } from '@utils/search';
+import { addSimilar, getTerms, NoteResult, searchNotes, searchPages, splitAtTerms, Term } from '@utils/search';
 import { getTags } from '@utils/tags';
 import PageIcon from '@ui/PageIcon';
 import { tint } from '@ui/theme';
@@ -43,18 +43,16 @@ const SUGGESTED = {
 };
 
 /** Marks the words that were searched for. */
-function Highlighted({ text, terms }: { text: string; terms: string[] }) {
-  if (!terms.length) return <>{text}</>;
-
-  // The longest come first, so that a word is not cut short by another one that it starts with.
-  const words = [...terms]
-    .sort((a, b) => b.length - a.length)
-    .map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  // Splitting by a group puts the matches at the odd places.
-  const parts = text.split(new RegExp(`(${words.join('|')})`, 'gi'));
-
-  return <>{parts.map((part, index) => (index % 2 ? <mark key={index}>{part}</mark> : part))}</>;
+function Highlighted({ text, terms }: { text: string; terms: Term[] }) {
+  return <>{splitAtTerms(text, terms).map((part, index) => (index % 2 ? <mark key={index}>{part}</mark> : part))}</>;
 }
+
+/** What can be switched on to find less. Only one of the times at once. */
+type Filter = 'space' | 'title' | 'week' | 'month';
+
+const DAY = 24 * 60 * 60 * 1000;
+
+const isTime = (filter: Filter) => filter === 'week' || filter === 'month';
 
 type Item = { id: string; command?: Command; result?: { page: OpenPage; snippet: string }; noteResult?: NoteResult };
 
@@ -75,6 +73,7 @@ export default function SearchDialog({ space, recentPages, initialTags, besideId
   const createPage = useCreatePage();
   const [query, setQuery] = useState('');
   const [tags, setTags] = useState(initialTags);
+  const [filters, setFilters] = useState<Filter[]>([]);
   const [isListing, setIsListing] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   // Looked at before the search takes the keyboard.
@@ -88,26 +87,46 @@ export default function SearchDialog({ space, recentPages, initialTags, besideId
   const livePages = useMemo(() => getLivePages({ spaces, pages }), [spaces, pages]);
   const allTags = useMemo(() => getTags(livePages), [livePages]);
   const hasQuery = !!searchedQuery.trim();
-  const isSearching = hasQuery || !!tags.length;
+  const hasFilter = !!tags.length || !!filters.length;
+  const isSearching = hasQuery || hasFilter;
+  const {
+    found: matches,
+    terms,
+    isSimilar,
+  } = useMemo(() => {
+    const filter = {
+      tags,
+      spaceId: filters.includes('space') ? space?.id : undefined,
+      since: filters.includes('week') ? Date.now() - 7 * DAY : filters.includes('month') ? Date.now() - 30 * DAY : 0,
+      isTitleOnly: filters.includes('title'),
+    };
+    // Notes cannot be beside a page.
+    const liveNotes = besideId ? [] : getLiveNotes(notes, spaces);
+    const search = (searched: Term[]) => ({
+      pages: searchPages(livePages, searched, filter).filter(({ page }) => page.id !== besideId),
+      notes: hasQuery ? searchNotes(liveNotes, searched, filter) : [],
+    });
+    const exactTerms = getTerms(searchedQuery);
+    const exact = isSearching ? search(exactTerms) : { pages: [], notes: [] };
+    if (!hasQuery || exact.pages.length || exact.notes.length) {
+      return { found: exact, terms: exactTerms, isSimilar: false };
+    }
+    const similarTerms = addSimilar(exactTerms, [...livePages, ...liveNotes]);
+    const similar = search(similarTerms);
+    return { found: similar, terms: similarTerms, isSimilar: !!similar.pages.length || !!similar.notes.length };
+  }, [isSearching, hasQuery, livePages, notes, spaces, searchedQuery, tags, filters, space?.id, besideId]);
   const results = useMemo(
     () =>
-      (isSearching
-        ? searchPages(livePages, searchedQuery, tags)
-        : (besideId ? [...new Set([...recentPages, ...livePages])] : recentPages.slice(0, MAX_RECENT)).map((page) => ({
-            page,
-            snippet: '',
-          }))
-      ).filter(({ page }) => page.id !== besideId),
-    [isSearching, livePages, searchedQuery, tags, recentPages, besideId]
+      isSearching
+        ? matches.pages
+        : (besideId ? [...new Set([...recentPages, ...livePages])] : recentPages.slice(0, MAX_RECENT))
+            .filter((page) => page.id !== besideId)
+            .map((page) => ({ page, snippet: '' })),
+    [isSearching, matches, recentPages, livePages, besideId]
   );
-  // Notes have no tags, and cannot be beside a page.
-  const noteResults = useMemo(
-    () => (hasQuery && !tags.length && !besideId ? searchNotes(getLiveNotes(notes, spaces), searchedQuery) : []),
-    [hasQuery, tags, besideId, notes, spaces, searchedQuery]
-  );
-  const terms = getTerms(searchedQuery);
+  const noteResults = matches.notes;
 
-  const commands = besideId || tags.length ? [] : [...sources].flatMap((source) => source.current);
+  const commands = besideId || hasFilter ? [] : [...sources].flatMap((source) => source.current);
   const found = findCommands(commands, searchedQuery);
   const isOnPage = commands.some(({ group }) => group === 'This page');
   const suggested = SUGGESTED[isOnPage ? context : 'app'].flatMap(
@@ -138,7 +157,7 @@ export default function SearchDialog({ space, recentPages, initialTags, besideId
         {
           title: 'New',
           items:
-            hasQuery && space && !besideId && !tags.length
+            hasQuery && space && !besideId && !hasFilter
               ? [
                   toItem({
                     title: `Create the page “${searchedQuery.trim()}”`,
@@ -164,7 +183,7 @@ export default function SearchDialog({ space, recentPages, initialTags, besideId
     !isListing && hasQuery && firstPage !== -1 && !isCommandName(found[0], searchedQuery) ? firstPage : 0;
   const selected = items.at(Math.min(selectedIndex ?? initialIndex, items.length - 1));
 
-  useEffect(() => setSelectedIndex(null), [searchedQuery, tags, isListing]);
+  useEffect(() => setSelectedIndex(null), [searchedQuery, tags, filters, isListing]);
   useEffect(() => {
     if (selected) document.getElementById(selected.id)?.scrollIntoView({ block: 'nearest' });
   }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -205,6 +224,21 @@ export default function SearchDialog({ space, recentPages, initialTags, besideId
 
   const handleOnToggle = (tag: string) =>
     setTags(tags.includes(tag) ? tags.filter((item) => item !== tag) : [...tags, tag]);
+
+  const handleOnFilter = (filter: Filter) =>
+    setFilters(
+      filters.includes(filter)
+        ? filters.filter((item) => item !== filter)
+        : [...filters.filter((item) => !(isTime(filter) && isTime(item))), filter]
+    );
+  const filterLabels: [Filter, string][] = [
+    ...(spaces.filter((item) => !item.deletedAt).length > 1 && space
+      ? [['space', `Only in ${space.name}`] as [Filter, string]]
+      : []),
+    ['title', 'Only titles'],
+    ['week', 'Changed this week'],
+    ['month', 'Changed this month'],
+  ];
 
   const label = besideId ? 'Pick a page to open beside this one' : 'Search pages and commands';
 
@@ -332,10 +366,10 @@ export default function SearchDialog({ space, recentPages, initialTags, besideId
           }}
         />
       </Stack>
-      {!!allTags.length && !isListing && (
+      {!isListing && (
         <Stack
           role="group"
-          aria-label="Filter by tag"
+          aria-label="Filters"
           direction="row"
           flexWrap="wrap"
           gap={0.75}
@@ -343,11 +377,22 @@ export default function SearchDialog({ space, recentPages, initialTags, besideId
           pt={1}
           sx={{ maxHeight: 88, overflow: 'auto', flexShrink: 0 }}
         >
+          {filterLabels.map(([filter, text]) => (
+            <Chip
+              key={filter}
+              size="small"
+              variant="outlined"
+              label={text}
+              color={filters.includes(filter) ? 'primary' : 'default'}
+              aria-pressed={filters.includes(filter)}
+              onClick={() => handleOnFilter(filter)}
+            />
+          ))}
           {allTags.map((tag) => (
             <Chip
               key={tag}
               size="small"
-              label={tag}
+              label={`#${tag}`}
               color={tags.includes(tag) ? 'primary' : 'default'}
               aria-pressed={tags.includes(tag)}
               onClick={() => handleOnToggle(tag)}
@@ -357,6 +402,7 @@ export default function SearchDialog({ space, recentPages, initialTags, besideId
       )}
       {isSearching && !isListing && (
         <Typography role="status" variant="body2" color="text.secondary" px={2} pt={1}>
+          {isSimilar && 'Nothing has exactly that. Similar words: '}
           {results.length || !noteResults.length ? count(results.length, 'page') : ''}
           {!!results.length && !!noteResults.length && ' and '}
           {!!noteResults.length && count(noteResults.length, 'note')}

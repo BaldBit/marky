@@ -100,6 +100,70 @@ const readLock = (item: Item): PageLock => ({
   imageIds: item.optionalTexts('imageIds') ?? [],
 });
 
+const readSpace = (item: Item): Space => ({
+  id: item.text('id'),
+  name: item.text('name'),
+  position: item.number('position'),
+  deletedAt: item.optionalNumber('deletedAt'),
+  statuses: item.optionalTexts('statuses'),
+});
+
+const readPage = (item: Item): Page => ({
+  id: item.text('id'),
+  spaceId: item.text('spaceId'),
+  parentId: item.optionalText('parentId'),
+  position: item.number('position'),
+  title: item.text('title'),
+  content: item.text('content'),
+  createdAt: item.number('createdAt'),
+  updatedAt: item.number('updatedAt'),
+  deletedAt: item.optionalNumber('deletedAt'),
+  revision: item.number('revision'),
+  tags: item.optionalTexts('tags'),
+  source: item.optionalText('source') ?? undefined,
+  isFavourite: item.flag('isFavourite'),
+  isTemplate: item.flag('isTemplate'),
+  icon: item.optionalText('icon') ?? undefined,
+  cover: item.optionalText('cover') ?? undefined,
+  status: item.optionalText('status') ?? undefined,
+  comments: item.has('comments') ? readList(item.raw('comments'), readComment) : undefined,
+  lock: item.has('lock') ? readLock(reader(item.raw('lock'))) : undefined,
+});
+
+const readNote = (item: Item): Note => ({
+  id: item.text('id'),
+  spaceId: item.text('spaceId'),
+  groupId: item.optionalText('groupId'),
+  content: item.text('content'),
+  color: item.optionalText('color') ?? undefined,
+  isPinned: item.flag('isPinned'),
+  x: item.number('x'),
+  y: item.number('y'),
+  width: item.number('width'),
+  height: item.optionalNumber('height'),
+  raisedAt: item.number('raisedAt'),
+  createdAt: item.number('createdAt'),
+  updatedAt: item.number('updatedAt'),
+  deletedAt: item.optionalNumber('deletedAt'),
+});
+
+const readGroup = (item: Item): NoteGroup => ({
+  id: item.text('id'),
+  spaceId: item.text('spaceId'),
+  name: item.text('name'),
+  color: item.optionalText('color') ?? undefined,
+  x: item.number('x'),
+  y: item.number('y'),
+  width: item.number('width'),
+  height: item.number('height'),
+});
+
+const RECORD_READERS = { spaces: readSpace, pages: readPage, notes: readNote, noteGroups: readGroup };
+
+/** Checks a record that comes from a file, and leaves out what does not belong in it. */
+export const readRecord = <K extends keyof typeof RECORD_READERS>(kind: K, value: unknown) =>
+  RECORD_READERS[kind](reader(value)) as ReturnType<typeof RECORD_READERS[K]>;
+
 const checkUnique = (ids: string[]) => {
   if (new Set(ids).size !== ids.length) throw new Error('Repeated id');
 };
@@ -119,13 +183,7 @@ export const parseBackup = (file: Uint8Array): BackupData => {
     throw new Error('This backup was made by a newer version of the app');
 
   try {
-    const spaces = readList<Space>(json.spaces, (item) => ({
-      id: item.text('id'),
-      name: item.text('name'),
-      position: item.number('position'),
-      deletedAt: item.optionalNumber('deletedAt'),
-      statuses: item.optionalTexts('statuses'),
-    }));
+    const spaces = readList(json.spaces, readSpace);
     const originals = readList<Original>(json.originals, (item) => ({
       pageId: item.text('pageId'),
       content: item.text('content'),
@@ -150,56 +208,13 @@ export const parseBackup = (file: Uint8Array): BackupData => {
       content: item.text('content'),
     }));
     const withOriginal = new Set(originals.map((original) => original.pageId));
-    const pages = readList<Page>(json.pages, (item) => ({
-      id: item.text('id'),
-      spaceId: item.text('spaceId'),
-      parentId: item.optionalText('parentId'),
-      position: item.number('position'),
-      title: item.text('title'),
-      content: item.text('content'),
-      createdAt: item.number('createdAt'),
-      updatedAt: item.number('updatedAt'),
-      deletedAt: item.optionalNumber('deletedAt'),
-      revision: item.number('revision'),
+    const pages = readList(json.pages, (item) => ({
+      ...readPage(item),
       hasOriginal: withOriginal.has(item.text('id')),
-      tags: item.optionalTexts('tags'),
-      source: item.optionalText('source') ?? undefined,
-      isFavourite: item.flag('isFavourite'),
-      isTemplate: item.flag('isTemplate'),
-      icon: item.optionalText('icon') ?? undefined,
-      cover: item.optionalText('cover') ?? undefined,
-      status: item.optionalText('status') ?? undefined,
-      comments: item.has('comments') ? readList(item.raw('comments'), readComment) : undefined,
-      lock: item.has('lock') ? readLock(reader(item.raw('lock'))) : undefined,
     }));
-
     const hasNotes = Number(json.version) >= 5;
-    const notes = readList<Note>(hasNotes ? json.notes : [], (item) => ({
-      id: item.text('id'),
-      spaceId: item.text('spaceId'),
-      groupId: item.optionalText('groupId'),
-      content: item.text('content'),
-      color: item.optionalText('color') ?? undefined,
-      isPinned: item.flag('isPinned'),
-      x: item.number('x'),
-      y: item.number('y'),
-      width: item.number('width'),
-      height: item.optionalNumber('height'),
-      raisedAt: item.number('raisedAt'),
-      createdAt: item.number('createdAt'),
-      updatedAt: item.number('updatedAt'),
-      deletedAt: item.optionalNumber('deletedAt'),
-    }));
-    const noteGroups = readList<NoteGroup>(hasNotes ? json.noteGroups : [], (item) => ({
-      id: item.text('id'),
-      spaceId: item.text('spaceId'),
-      name: item.text('name'),
-      color: item.optionalText('color') ?? undefined,
-      x: item.number('x'),
-      y: item.number('y'),
-      width: item.number('width'),
-      height: item.number('height'),
-    }));
+    const notes = readList(hasNotes ? json.notes : [], readNote);
+    const noteGroups = readList(hasNotes ? json.noteGroups : [], readGroup);
 
     checkUnique([...spaces, ...pages, ...notes, ...noteGroups].map((item) => item.id));
     checkUnique(originals.map((original) => original.pageId));
