@@ -18,7 +18,8 @@ const createPattern = (title: string) => {
   const name = title.trim();
   if (name.length < MIN_LENGTH) return null;
 
-  const escaped = name.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&').replace(/\s+/g, '\\s+');
+  // A hyphen stays as it is: with the flag for letters of all languages, escaping it is an error.
+  const escaped = name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&').replace(/\s+/g, '\\s+');
   // A name is a whole word. The part before it is matched too, as looking back does not work in every browser.
   return new RegExp(`${SKIPPED}|(^|[^\\p{L}\\p{N}_])(${escaped})(?![\\p{L}\\p{N}_])`, 'giu');
 };

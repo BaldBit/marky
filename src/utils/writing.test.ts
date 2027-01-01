@@ -19,6 +19,10 @@ test('links the mentions of a page', () => {
   expect(link('École', 'école')).toBe('[École](#/page/p1)');
   expect(link('C++ (new) is C++ (new)', 'C++ (new)')).toBe('[C++ (new)](#/page/p1) is [C++ (new)](#/page/p1)');
   expect(link('Go to it', 'to')).toBe('Go to it');
+  // Every sign that a keyboard has, as a title must never make this fail.
+  const signs = 'a!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~b';
+  expect(() => createMentionFinder(signs)).not.toThrow();
+  expect(link('The follow-up notes', 'Follow-up')).toBe('The [follow-up](#/page/p1) notes');
 });
 
 test('does not link mentions in code, links, images, addresses and tags', () => {
