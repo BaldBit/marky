@@ -336,6 +336,23 @@ test('deletes what was deleted, but not what was changed after that', async () =
   expect((await find(a, other.id)).parentId).toBeNull();
 });
 
+test.each(['a folder', ...CLOUDS])('%s: a space stays when each device deleted the one of the other', async (kind) => {
+  const { a, b, spaceId } = await createPair(kind === 'a folder' ? undefined : createDrive(kind as Kind));
+  await a.db.createSpace('second');
+  await settle(a, b);
+  const second = (await b.db.loadWorkspace()).spaces.find(({ id }) => id !== spaceId)!;
+  await a.db.updateSpace(spaceId, { deletedAt: 1 });
+  await a.db.purge([spaceId]);
+  await b.db.updateSpace(second.id, { deletedAt: 1 });
+  await b.db.purge([second.id]);
+  await a.db.createPages({ spaceId: second.id, parentId: null }, [{ title: 'Late', content: 'late' }]);
+  await settle(a, b);
+
+  expect(await texts(b)).toEqual(['late']);
+  expect((await b.db.loadWorkspace()).spaces).toHaveLength(1);
+  for (const computer of [a, b]) expect(await computer.sync()).toEqual({ copies: 0, waiting: 0 });
+});
+
 test('a locked page leaves no readable text behind', async () => {
   const { a, b, files, page } = await createPair();
   await b.edit(page.id, 'secret');

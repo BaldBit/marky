@@ -1,8 +1,10 @@
 import { commitSync, readImage, readSyncData, readSyncState } from '@db/index';
-import { Change, Note, Page, StoredImage } from '@type/workspace.types';
+import { Change, Note, Page, Space, StoredImage } from '@type/workspace.types';
 
 import { findImageIdsOf } from './links';
+import { liveSpaces, sortByPosition } from './pageTree';
 import {
+  bringBack,
   formatSyncFile,
   isDeleted,
   KINDS,
@@ -31,6 +33,8 @@ export type SyncState = {
   change?: string;
   /** Images that pages show, but that were not in the folder yet. */
   missingImages: string[];
+  /** Whether a space could not be deleted, because something would be left without one. */
+  isBlocked?: boolean;
 };
 
 export type SyncResult = {
@@ -208,7 +212,18 @@ const trySync = async (
   merged.forEach((record, id) =>
     after.set(id, { kind: record.kind, row: isDeleted(record) ? undefined : toRow(id, record) })
   );
-  const waiting = findWaiting(before, after, states);
+  let waiting = findWaiting(before, after, states);
+  // Each of two devices can have deleted the space that the other one still has. Another space may be on its way, but if
+  // there is none the next time either, one of them has to stay, or they would wait for each other forever.
+  const blocked = rows.spaces.filter(({ id }) => waiting.has(id) && after.has(id) && !after.get(id)!.row);
+  const isStuck = blocked.length > 0 && !!state?.isBlocked && !unread.size;
+  if (isStuck) {
+    const [kept]: Space[] = [...liveSpaces(blocked), ...sortByPosition(blocked)];
+    const record = bringBack(toRecord(states[kept.id], kept), merged.get(kept.id)!.deleted!, device);
+    merged.set(kept.id, record);
+    after.set(kept.id, { kind: 'spaces', row: toRow(kept.id, record) });
+    waiting = findWaiting(before, after, states);
+  }
   waiting.forEach((id) => {
     merged.delete(id);
     after.delete(id);
@@ -272,7 +287,12 @@ const trySync = async (
   images.forEach(({ id }) => stored.add(id));
   const missingImages = [...inUse].filter((id) => !stored.has(id));
 
-  const isCommitted = await commitSync(latestChange, change, images, { device, records, missingImages });
+  const isCommitted = await commitSync(latestChange, change, images, {
+    device,
+    records,
+    missingImages,
+    ...(blocked.length > 0 && !isStuck && { isBlocked: true }),
+  });
   if (!isCommitted) return null;
 
   const skipped = new Set(waiting);

@@ -250,6 +250,18 @@ export const mergeRecords = (id: string, a: SyncRecord, b: SyncRecord): Merged =
   return { record, copy: lost && !isGone ? toCopy(id, record, lost) : undefined };
 };
 
+/** Our version of something that was deleted elsewhere, as if it was changed right after that, so that it stays. */
+export const bringBack = (ours: SyncRecord, deleted: Stamp, device: string): SyncRecord => ({
+  ...ours,
+  deleted,
+  fields: Object.fromEntries(
+    Object.entries(ours.fields).map(([key, field]) => [
+      key,
+      { ...field, t: Math.max(field.t, deleted.t + 1), d: field.t > deleted.t ? field.d : device },
+    ])
+  ),
+});
+
 /**
  * Mends what can only go wrong when two computers change things at once: something in a space that was deleted, a page
  * whose parent was deleted or is in another space, and pages that are inside each other. Returns what has to change.
